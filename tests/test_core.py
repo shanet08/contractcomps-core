@@ -534,3 +534,43 @@ def test_lump_sum_rule_capture_all_and_tag_each_type(tmp_path, monkeypatch):
     assert rows[0]["payment_type_note"] == PAYMENT_TYPE_NOTES["ratification_signing"]
     md = open("extractions.md", encoding="utf-8").read()
     assert "Payment type: stipend. " + PAYMENT_TYPE_NOTES["stipend"] in md
+
+
+def test_batch_mode_sends_both_runs_and_keeps_the_two_run_check():
+    from run_extract import run_batched
+
+    class FakeBatch:
+        def batch(self, prompts, batch_id=None, on_created=print):
+            self.sent = prompts
+            # pair 0: both runs agree; pair 1: runs disagree; pair 2: request failed (missing)
+            return {"p0a": resp(13, Q, "3.00"), "p0b": resp(13, Q, "3.00"),
+                    "p1a": resp(13, Q, "3.00"),
+                    "p1b": resp(14, "one (1) step, representing a 2.5% increase", "2.5")}
+
+    wage = BY_KEY["wage_increase"]
+    fake = FakeBatch()
+    out = run_batched([(PAGES, wage, (), ()), (PAGES, wage, (), ()), (PAGES, wage, (), ())], fake)
+    assert sorted(fake.sent) == ["p0a", "p0b", "p1a", "p1b", "p2a", "p2b"]
+    assert fake.sent["p0a"] == fake.sent["p0b"]              # two independent runs of one prompt
+    assert out[0][0]["review"] == "ok"
+    assert out[1][0]["review"] == "needs_review"
+    assert out[2][0]["status"] == "error"                     # a failed request goes to a person
+
+
+def test_anthropic_batch_collects_text_and_usage_and_skips_failures():
+    from types import SimpleNamespace as N
+    from contractcomps.llm import AnthropicLLM
+    llm = AnthropicLLM.__new__(AnthropicLLM)
+    llm.model, llm.max_tokens, llm.last_usage = "claude-sonnet-5-5", 10, (0, 0)
+    status = iter(["in_progress", "ended"])
+    msg = N(content=[N(type="text", text="hi")], usage=N(input_tokens=5, output_tokens=2))
+    sent = {}
+    llm.client = N(messages=N(batches=N(
+        create=lambda requests: sent.setdefault("r", requests) and N(id="b1"),
+        retrieve=lambda i: N(processing_status=next(status)),
+        results=lambda i: [N(custom_id="x", result=N(type="succeeded", message=msg)),
+                           N(custom_id="y", result=N(type="errored"))])))
+    ids = []
+    assert llm.batch({"x": ("s", "u"), "y": ("s", "u")}, poll=0, on_created=ids.append) == {"x": "hi"}
+    assert ids == ["b1"] and llm.last_usage == (5, 2)
+    assert sent["r"][0]["params"]["messages"] == [{"role": "user", "content": "u"}]

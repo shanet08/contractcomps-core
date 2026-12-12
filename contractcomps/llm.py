@@ -48,6 +48,30 @@ class AnthropicLLM:
         self.last_usage = (r.usage.input_tokens, r.usage.output_tokens)
         return "".join(b.text for b in r.content if getattr(b, "type", "") == "text")
 
+    def batch(self, prompts, batch_id=None, poll=60, on_created=print):
+        """Batch API (half price, results within 24 h, usually under 1 h).
+        prompts: {custom_id: (system, user)}. Returns {custom_id: text}; a failed request is
+        missing from the result, which the caller treats as an unreadable reply.
+        last_usage becomes the whole batch's (input, output) tokens.
+        Pass batch_id to collect a batch that was already sent (e.g. after a restart)."""
+        import time
+        if not batch_id:
+            batch_id = self.client.messages.batches.create(requests=[
+                {"custom_id": cid, "params": dict(model=self.model, max_tokens=self.max_tokens, system=s,
+                                                  messages=[{"role": "user", "content": u}])}
+                for cid, (s, u) in prompts.items()]).id
+            on_created(batch_id)
+        while self.client.messages.batches.retrieve(batch_id).processing_status != "ended":
+            time.sleep(poll)
+        out, tin, tout = {}, 0, 0
+        for r in self.client.messages.batches.results(batch_id):
+            if r.result.type == "succeeded":
+                m = r.result.message
+                tin, tout = tin + m.usage.input_tokens, tout + m.usage.output_tokens
+                out[r.custom_id] = "".join(b.text for b in m.content if getattr(b, "type", "") == "text")
+        self.last_usage = (tin, tout)
+        return out
+
 
 class OpenAILLM:
     def __init__(self, model="gpt-6.2-sol", max_tokens=MAX_TOKENS, api_key=None):

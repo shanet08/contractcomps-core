@@ -243,7 +243,7 @@ def write_docx(rep, out):
     doc.add_heading("4. Risk flags", 2)
     if rep["risks"]:
         _table(doc, ["Severity", "Rule", "Proposal sentence", "Why it matters", "Sample alternative"],
-               [[f["severity"], f["rule"].replace("_", " "), f["sentence"], f["why"], f["suggested_alternative"]] for f in rep["risks"]],
+               [[f["severity"], f["rule"].replace("_", " "), f["sentence"], f["why"] + (f" Basis: {f['basis']}" if f.get("basis") else ""), f["suggested_alternative"]] for f in rep["risks"]],
                [f["cite"] for f in rep["risks"]], notes)
     else:
         doc.add_paragraph("No risk rule matched.")

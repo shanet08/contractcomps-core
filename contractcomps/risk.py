@@ -14,6 +14,7 @@ class Rule:
     severity: str      # high / medium / low
     why: str
     alternative: str
+    basis: str = ""    # the public source the rule rests on (statute section, or comparator evidence in the corpus)
 
 
 RULES = [
@@ -44,8 +45,44 @@ RULES = [
     Rule("evergreen", r"(automatically|shall) (renew|continue)[^.]{0,80}(until|unless)", "both", "medium",
          "Auto-renewal can lock terms past the intended end date.",
          "State a fixed end date and that terms continue only during bargaining of a successor."),
-    # More rules for employer-side exposure are to be written from public sources (PECBA, ERB orders and
-    # awards, comparator contract language), each with its citation.
+    # Employer-side rules written Dec 12 2026 from public sources only: Oregon PECBA (ORS 243.650-243.809) and the
+    # comparator contracts in this corpus. Each cites its basis. "No limit" rules look within one sentence only.
+    Rule("midterm_change_consent", r"(shall not|may not|will not)[^.]{0,60}(change|modify|alter|implement)[^.]{0,120}"
+         r"without[^.]{0,30}(agreement|consent|approval)[^.]{0,20}(association|union|federation)", "management", "high",
+         "Requires the union's agreement for changes during the term, which gives up the employer's right to implement "
+         "after the 90-day expedited bargaining period.",
+         "The Employer will give notice and bargain changes to mandatory subjects as required by ORS 243.698.",
+         "ORS 243.698(4): expedited bargaining ends 90 days after notice and the employer may then implement."),
+    Rule("maintain_all_conditions", r"(past practices?|existing (benefits|conditions|practices)|working conditions)"
+         r"[^.]{0,60}(shall|will) (continue|be maintained|remain)|(maintain|continue)[^.]{0,40}(all|any) (past practices?|"
+         r"existing (benefits|conditions|practices))", "management", "high",
+         "Turns every unwritten practice into a contract term that only mutual agreement can change.",
+         "This Agreement is the complete agreement of the parties; practices not stated here are not binding.",
+         "ORS 243.650(7)(a): 'other conditions of employment' are bargainable; written terms then bind until changed "
+         "by agreement, so an open-ended clause binds conditions nobody listed."),
+    Rule("permissive_subject", r"(minimum staffing|staffing levels?|criteria for (the )?evaluation|evaluation criteria|"
+         r"assignment of duties|scheduling of (services|classes)|school calendar|curriculum)", "management", "medium",
+         "May be a permissive subject: the employer need not bargain it, and agreeing to it puts a management right into "
+         "the contract.",
+         "Leave it out, or state it as the Employer's right after consultation with the Association.",
+         "ORS 243.650(7)(e)(B) (school districts) and (7)(g) (most other employers) exclude these subjects from "
+         "'employment relations'; check which paragraph covers your employer."),
+    Rule("internal_parity", r"\bme[- ]too\b|\bparity\b|most[- ]favou?red|same (percentage )?(increase|raise|adjustment)"
+         r"[^.]{0,60}(any )?other (unit|bargaining unit|group|employees)", "management", "high",
+         "Ties this unit's pay to whatever any other unit later wins, so one settlement re-prices several.",
+         "Delete; compare pay with the same work at comparable employers instead.",
+         "ORS 243.746(4)(e): interest arbitrators compare with employees doing similar services in comparable "
+         "communities, not with the employer's other units."),
+    Rule("grievance_beyond_contract", r"grievance[^.]{0,80}\bany (dispute|complaint|claim|matter|concern)", "management", "medium",
+         "Sends disputes outside the contract (policy, discretion, past practice) to grievance and arbitration.",
+         "A grievance is a claim that the Employer violated or misapplied a specific provision of this Agreement.",
+         "Comparator contracts: most define a grievance by the agreement's terms (interpretation, application or "
+         "violation); see the Grievance comparison."),
+    Rule("uncapped_load", r"^(?!.*(not (to )?exceed|no more than|maximum|up to|\bcap)).*\boverloads?\b[^.]{0,80}"
+         r"(shall|will|may) (be )?(assign|accept|offer|paid)", "management", "medium",
+         "Overload has no stated limit, so cost and workload can grow without a ceiling.",
+         "Overload shall not exceed [X] load units per term without the [Dean's] approval.",
+         "Comparator contracts: most faculty contracts in the corpus cap overload; see the Workload comparison (load caps)."),
 ]
 
 
@@ -59,6 +96,7 @@ def scan(text, side="both"):
         for s in sentences:
             if re.search(rule.pattern, s, flags=re.I):
                 findings.append({"rule": rule.key, "severity": rule.severity, "sentence": s.strip(),
-                                 "why": rule.why, "suggested_alternative": rule.alternative})
+                                 "why": rule.why, "suggested_alternative": rule.alternative,
+                                 "basis": rule.basis})
     order = {"high": 0, "medium": 1, "low": 2}
     return sorted(findings, key=lambda f: order[f["severity"]])

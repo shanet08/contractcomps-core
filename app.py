@@ -978,7 +978,7 @@ def analyze_report(token: str, request: Request):
                    + (_rows_html(b["headers"], b["rows"]) if b["rows"] else "") for b in rep["comparisons"]) \
         or "<p>No clause type or workload term was recognized in the proposal.</p>"
     risks = _rows_html(["Severity", "Rule", "Proposal sentence", "Why it matters", "Sample alternative"], [
-        {"cells": [f["severity"], f["rule"].replace("_", " "), f["sentence"], f["why"], f["suggested_alternative"]], "cite": f["cite"]}
+        {"cells": [f["severity"], f["rule"].replace("_", " "), f["sentence"], f["why"] + (f" Basis: {f['basis']}" if f.get("basis") else ""), f["suggested_alternative"]], "cite": f["cite"]}
         for f in rep["risks"]]) if rep["risks"] else "<p>No risk rule matched.</p>"
     cn = rep["counters"]
     if cn and cn.get("options"):

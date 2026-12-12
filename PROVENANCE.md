@@ -34,7 +34,7 @@ audit's public-only spec, not copied from the earlier code.
 | `contractcomps/history.py` | rewritten | Article history from document names (date, party, kind); party words configurable. Replaces a module built on a private bargaining tracker's columns |
 | `contractcomps/costout.py` | rewritten | Plain line-item cost-out (Item, Type, Cost, FTE, Reference, Notes, Previous cost). Replaces a reader built on a private cost workbook's layout |
 | `contractcomps/drafting.py` | public | Verbatim-quote drafting; side is a setting (was fixed to management) |
-| `contractcomps/risk.py` | public | Starter rules 1-9 (general labor-relations practice). Employer-side rules 10-18 were left out; new rules are to be written from PECBA, ERB records and comparator language, each cited |
+| `contractcomps/risk.py` | public | Starter rules (general labor-relations practice), plus employer-side rules written Dec 12 2026 from Oregon PECBA (ORS 243.650, 243.698, 243.746) and comparator contracts in this corpus; each carries its basis. The earlier repo's employer-side rules were not reused |
 | `contractcomps/census.py` | public | In-memory census loader; unit rules and rate-sheet names are user input or match the published rate-sheet format |
 | `contractcomps/costing.py` | public | Roster costing engine (generic); its earlier check against a private workbook was dropped, public fixtures remain |
 | `contractcomps/redline.py` | public | Word-level redline and markup reader (generic). To re-validate on public tentative-agreement redlines |

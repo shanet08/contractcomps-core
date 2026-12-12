@@ -185,6 +185,8 @@ def write_docx(rep, out):
     doc.add_paragraph("Prepared from the proposal, the cost-out (if given) and published Oregon "
                       "public-sector contracts. Each row's source is in its footnote. Risk flags are prompts for review, "
                       "not legal advice.")
+    if rep.get("library"):
+        doc.add_paragraph(rep["library"] + ".")
     doc.add_heading("1. What changed", 2)
     if rep["history"]:
         _table(doc, ["Date", "Status", "Title"],

@@ -1,0 +1,13 @@
+.git
+tests
+**/__pycache__
+.pytest_cache
+instance
+pdfs
+*.docx
+*.xlsx
+*census*
+*Census*
+*.bak*
+*.backup*
+.env

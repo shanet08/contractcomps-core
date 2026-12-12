@@ -18,6 +18,7 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Resp
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
 from contractcomps.taxonomy import BY_KEY, PAYMENT_TYPE_NOTES
+from contractcomps import instance
 
 HERE = Path(__file__).parent
 SECTIONS = {"Wages": ["wage_increase", "step_schedule", "one_time_payment", "reopener"],
@@ -28,12 +29,16 @@ HOME = os.environ.get("CC_HOME", "")   # the user's own college as the data spel
 # Claude-reviewed records show only when CC_SHOW_CLAUDE=1 (after a person's spot-check of Claude's calls passes).
 SHOWN = ("ok", "accepted", "sourced") + (("claude_accepted",) if os.environ.get("CC_SHOW_CLAUDE") == "1" else ())
 
-security = HTTPBasic()
+security = HTTPBasic(auto_error=False)
+# Library routes that other colleges' copies call; they check a per-college library token instead.
+TOKEN_ROUTES = {"/library/intake", "/library/release.zip", "/library/version.json"}
 
 
-def check_password(creds: HTTPBasicCredentials = Depends(security)):
+def check_password(request: Request, creds: HTTPBasicCredentials = Depends(security)):
+    if request.url.path in TOKEN_ROUTES:
+        return
     pw = os.environ.get("CC_PASSWORD", "")
-    if not pw or not secrets.compare_digest(creds.password.encode(), pw.encode()):
+    if not pw or creds is None or not secrets.compare_digest(creds.password.encode(), pw.encode()):
         raise HTTPException(401, "Wrong password", headers={"WWW-Authenticate": "Basic"})
 
 
@@ -317,7 +322,13 @@ def page(title, body):
 <p>Oregon community college contracts · comparator view for HR and labor relations</p></header>
 <main>{body}</main><footer>Every value links to its contract quote and page. "Machine-checked" means two model runs agree and the quote
 is on the cited page with matching numbers; it is not a person's check, so confirm the clause is the right kind for your comparison.
-Not legal advice.</footer></body></html>""")
+Not legal advice. {escape(library_note())} · <a href="/library">Contract library</a></footer></body></html>""")
+
+
+def library_note():
+    from contractcomps.library import version
+    v = version(HERE)
+    return f"Library as of {v}" if v else "Library: this copy's own data (no library release applied)"
 
 
 KINDS = {"": "All units", "classified": "Classified", "faculty": "Faculty"}
@@ -705,6 +716,7 @@ def export(clause: str = Query("wage_increase"), payment_type: str = "", kind: s
     doc = Document()
     title = BY_KEY[clause].label + (f": {nice(payment_type)}" if payment_type else "")
     doc.add_heading(title, 1)
+    doc.add_paragraph(library_note() + ".")
     doc.add_paragraph(f"{KINDS[kind]} · comparators: {', '.join(comps) or 'all colleges'} · {a['contracts']} contracts. "
                       "Each entry gives the contract quote and its PDF and printed page. Machine-checked means two runs agree and the quote "
                       "is on the cited page and its numbers match.")
@@ -911,6 +923,7 @@ async def analyze(request: Request):
     rep.update(kind=kind, home=home, article=(f"Article {g('article')}" if g("article") else name))
     rep["comparisons"] = proposal_comparisons(rep, rows, kind, home)
     token = secrets.token_urlsafe(12)
+    rep["library"] = library_note()
     REPORTS[token] = rep
     while len(REPORTS) > 20:
         REPORTS.pop(next(iter(REPORTS)))
@@ -983,7 +996,17 @@ comparable contract language and checks every borrowed quote against its page. <
 <p>Article <input name='article' value='{escape(rep['article'])}' size='40'> terms <input name='terms' value='{escape(terms)}' size='50'></p>
 <p class='note'>Terms: {escape(', '.join(list(TERMS) + SECTIONS['Wages']))}</p>
 <label><input type='checkbox' name='confirm' value='yes'> I approve one paid model call for this proposal</label>
-<button class='btn'>Draft counters</button></form>""")
+<button class='btn'>Draft counters</button>
+<button class='btn' name='mode' value='prompt'>No API key? Get a prompt for your own chatbot (free)</button></form>""")
+        if cn and cn.get("prompt"):
+            counters += f"""<div class='panel'><h3>Paste this into your chatbot</h3><p class='note'>Copy the whole prompt into
+ChatGPT, Claude, Gemini or another chatbot your college allows, then paste its whole reply below. ContractComps checks every
+borrowed quote against its contract page, the same as a paid call. The prompt includes the proposal text, so use a chatbot
+your college has approved for bargaining material.</p>
+<textarea id='chatprompt' rows='8' style='width:100%' readonly>{escape(cn['prompt'])}</textarea>
+<button class='btn' type='button' onclick="navigator.clipboard.writeText(document.getElementById('chatprompt').value)">Copy prompt</button>
+<form method='post' action='/analyze/{token}/counters/paste'><textarea name='reply' rows='8' style='width:100%'
+placeholder="Paste the chatbot's reply here"></textarea><button class='btn'>Check the reply</button></form></div>"""
     return page(f"Analysis: {rep['name']}", f"""<p><a href="/analyze">New analysis</a> · <a href="/">Comparisons</a></p>
 <div class='bar'><h2 style='margin:0'>{escape(rep['name'])}</h2><a class='btn' href='/analyze/{token}/report.docx'>Export to Word</a></div>
 <p class='note'>Recognized: {escape(', '.join([BY_KEY[x].label for x in rep['clauses'] if x in BY_KEY] + rep['terms']) or 'nothing')}.
@@ -993,7 +1016,7 @@ Comparators: {escape(KINDS[rep['kind']])}; home college {escape(rep['home'])} hi
 <details open class='panel'><summary><b>3. How it compares</b></summary>{comp}</details>
 <details open class='panel'><summary><b>4. Risk flags ({len(rep['risks'])})</b></summary><p class='note'>Rule-based flags
 ({escape(analyzer.SIDE)} side). Prompts for review, not legal advice.</p>{risks}</details>
-<details open class='panel'><summary><b>5. Counter options</b></summary>{counters}</details>""")
+<details open class='panel' id='counters'><summary><b>5. Counter options</b></summary>{counters}</details>""")
 
 
 @app.get("/analyze/{token}/report.docx")
@@ -1012,7 +1035,8 @@ async def analyze_counters(token: str, request: Request):
     from contractcomps.drafting import draft
     rep = _report(token)
     form = await request.form()
-    if form.get("confirm") != "yes":
+    chat = form.get("mode") == "prompt"          # no-key mode: the user pastes the prompt into their own chatbot
+    if form.get("confirm") != "yes" and not chat:
         rep["counters"] = {"error": "Tick the box to approve the paid model call."}
         return RedirectResponse(f"/analyze/{token}#counters", status_code=303)
     terms = [t.strip() for t in str(form.get("terms") or "").split(",") if t.strip()]
@@ -1020,17 +1044,33 @@ async def analyze_counters(token: str, request: Request):
     if not comps:
         rep["counters"] = {"error": "No comparable contract language for those terms, so nothing to draft from."}
         return RedirectResponse(f"/analyze/{token}", status_code=303)
+    article = str(form.get("article") or rep["article"])
+    if chat:
+        from contractcomps.drafting import chat_prompt
+        rep["counters"] = {"prompt": chat_prompt(article, rep["text"], comps), "terms": terms}
+        return RedirectResponse(f"/analyze/{token}#counters", status_code=303)
     try:
-        if LLM is None:
-            from contractcomps.llm import AnthropicLLM
-            llm = AnthropicLLM()
-        else:
-            llm = LLM
-        rep["counters"] = {"options": draft(llm, str(form.get("article") or rep["article"]), rep["text"], comps,
-                                            phase4.pages_lookup(comps))}
-    except Exception as e:   # no key, network, or an unusable reply: say so on the page
-        rep["counters"] = {"error": f"Drafting failed: {e}"}
+        llm = instance.get_llm("counter drafts", LLM)
+        rep["counters"] = {"options": draft(llm, article, rep["text"], comps, phase4.pages_lookup(comps))}
+    except Exception as e:   # no key, cap reached, network, or an unusable reply: say so, never showing the key
+        rep["counters"] = {"error": "Drafting failed: " + instance.redact(e)}
     return RedirectResponse(f"/analyze/{token}", status_code=303)
+
+
+@app.post("/analyze/{token}/counters/paste")
+async def analyze_counters_paste(token: str, request: Request):
+    """Checks a chatbot's pasted answer exactly as a paid call's answer is checked: every quote against its page."""
+    import phase4
+    from contractcomps.drafting import parse_reply
+    rep = _report(token)
+    cn = rep.get("counters") or {}
+    form = await request.form()
+    comps = phase4.comparators(cn.get("terms") or [], str(HERE / "phase3_results.csv"))
+    try:
+        rep["counters"] = {"options": parse_reply(str(form.get("reply") or ""), phase4.pages_lookup(comps))}
+    except ValueError:
+        rep["counters"] = {**cn, "error": "That answer has no options in the requested JSON form. Paste the chatbot's whole reply."}
+    return RedirectResponse(f"/analyze/{token}#counters", status_code=303)
 
 
 # ---------- employee census (client setup step 4; Census_Design_2026-12-11, approved Dec 12) ----------
@@ -1097,6 +1137,11 @@ def census_page(request: Request, error: str = ""):
 <p>Costing screens need the costing passphrase.</p>{f"<p style='color:#a11'>{escape(error)}</p>" if error else ""}
 <input type='password' name='passphrase' autocomplete='off'> <button class='btn'>Unlock</button></form>""")
     err = f"<p class='panel' style='color:#a11'>{escape(error)}</p>" if error else ""
+    from contractcomps.library import rates_for
+    rates_year, rates_pre = rates_for(HERE, HOME) if HOME else (None, "")
+    rates_note = (f"<p class='note'>Prefilled from the contract library ({escape(HOME)}, plan year {escape(rates_year)}; "
+                  f"{escape(library_note())}). Change any line as needed: your changes stay in this copy, in memory only.</p>"
+                  if rates_year else "")
     loaded = ""
     for cid, p in CENSUS.items():
         tot = cs.totals(p)
@@ -1126,7 +1171,7 @@ birth dates or any column not on the template (Census_Template_blank.xlsx); extr
 <p>Snapshot date <input name='snapshot_date' placeholder='YYYY-MM-DD' size='12'> fiscal year <input name='fiscal_year'
 placeholder='2026-27' size='8'> source <input name='source_report' size='40'> (ignored when the upload has a Snapshot tab)</p>
 <h3>Census tab</h3><textarea name='census' rows='6' style='width:100%' autocomplete='off'></textarea>
-<h3>Rates tab</h3><textarea name='rates' rows='4' style='width:100%'></textarea>
+<h3>Rates tab</h3>{rates_note}<textarea name='rates' rows='4' style='width:100%'>{escape(rates_pre)}</textarea>
 <h3>Unit rules tab</h3><textarea name='rules' rows='3' style='width:100%'></textarea>
 <button class='btn'>Load census</button></form>""")
 
@@ -1254,3 +1299,389 @@ PERS-subject <select name='lump_pers'><option value='yes'>yes (default)</option>
 <input name='cap_ee_only' size='5'> +spouse <input name='cap_ee_spouse' size='5'> +children <input name='cap_ee_children' size='5'>
 family <input name='cap_family' size='5'> · opt-out $/month <input name='opt_out' size='5'></p>
 <button class='btn'>Cost</button></form>"""
+
+
+# ---------- admin: this copy's AI provider, key, spending cap and usage (deployment plan, Dec 12) ----------
+# Off unless CC_ADMIN_PASSWORD is set; every change needs that password. The key is never sent back to a page.
+from contractcomps.llm import PROVIDERS
+
+
+def admin_page(msg=""):
+    s = instance.settings()
+    prov = s.get("provider", "anthropic")
+    provs = "".join(f"<option value='{k}'{' selected' if k == prov else ''}>{escape(v[0])}</option>" for k, v in PROVIDERS.items())
+    models = "".join(f"<option>{escape(m)}</option>" for v in PROVIDERS.values() for m in v[2])
+    key = (f"stored, ending in {escape(s['key_last4'])}" if s.get("key_last4") else
+           "none stored: paid calls use the server's ANTHROPIC_API_KEY if it has one")
+    rows = instance.usage_rows()[-20:][::-1]
+    usage = _rows_html(["When", "Provider", "Model", "Purpose", "Tokens in", "Tokens out", "Est. $"],
+                       [{"cells": [r[f] for f in instance.FIELDS], "cite": "Usage log (no contract or census text)"} for r in rows]) \
+        if rows else "<p class='note'>No paid calls yet.</p>"
+    return page("Admin", f"""<p><a href="/">Comparisons</a> · <a href="/library">Contract library</a></p><h2>Admin</h2>
+{f"<p style='color:#a11'>{escape(msg)}</p>" if msg else ""}
+<form class='panel' method='post' action='/admin' autocomplete='off'><h3>AI provider</h3>
+<p class='note'>Use a paid API key from your own account. A chat subscription (ChatGPT Plus, Claude Pro, Gemini) can't be used
+here; for that, use the copy-and-paste option on the Counter options panel. Google's free tier may use prompts to improve its
+products, so use a paid tier. Also set a spending limit in your provider's own console.</p>
+<p>Provider <select name='provider'>{provs}</select> Model <input name='model' list='models' value='{escape(s.get("model", ""))}'
+placeholder='default for the provider'><datalist id='models'>{models}</datalist></p>
+<p>API key <input name='key' type='password' size='40' placeholder='leave blank to keep the stored key'> ({key})</p>
+<p>Monthly spending cap $<input name='cap' size='6' value='{s.get("cap", instance.DEFAULT_CAP):g}'> · this month so far
+${instance.month_spend():,.2f} (estimate from list prices)</p>
+<p>Admin password <input name='admin' type='password'> <button class='btn' name='do' value='save'>Save</button>
+<button class='btn' name='do' value='test'>Save and test (one tiny paid call)</button></p></form>
+<div class='panel'><h3>Usage, last 20 calls</h3>{usage}<p><a href='/admin/usage.csv'>Download the full usage log</a></p></div>""")
+
+
+def _admin_on():
+    if not os.environ.get("CC_ADMIN_PASSWORD"):
+        raise HTTPException(404, "Admin is off on this copy (set CC_ADMIN_PASSWORD to turn it on)")
+
+
+@app.get("/admin", response_class=HTMLResponse)
+def admin():
+    _admin_on()
+    return admin_page()
+
+
+@app.post("/admin")
+async def admin_save(request: Request):
+    _admin_on()
+    form = await request.form()
+    if not secrets.compare_digest(str(form.get("admin") or "").encode(), os.environ["CC_ADMIN_PASSWORD"].encode()):
+        return admin_page("Wrong admin password; nothing changed.")
+    try:
+        cap = float(form.get("cap") or instance.DEFAULT_CAP)
+        if cap < 0:
+            raise ValueError
+    except ValueError:
+        return admin_page("The cap must be a dollar amount; nothing changed.")
+    try:
+        instance.save(str(form.get("provider")), str(form.get("model") or "").strip(), str(form.get("key") or ""), cap)
+    except ValueError as e:
+        return admin_page(instance.redact(e))
+    if form.get("do") != "test":
+        return admin_page("Saved.")
+    try:
+        reply = instance.get_llm("admin test", LLM).complete("Reply with the single word OK.", "Test")
+        return admin_page(f"Saved. Test call answered: {instance.redact(reply)[:40]}")
+    except Exception as e:
+        return admin_page("Saved, but the test call failed: " + instance.redact(e))
+
+
+@app.get("/admin/usage.csv")
+def admin_usage():
+    _admin_on()
+    p = instance.data_dir() / "usage.csv"
+    return Response(p.read_bytes() if p.exists() else ",".join(instance.FIELDS).encode() + b"\n", media_type="text/csv",
+                    headers={"Content-Disposition": 'attachment; filename="contractcomps_usage.csv"'})
+
+
+# ---------- shared contract library (deployment plan 3a, approved Dec 12) ----------
+# Every copy: library date, Check for updates, Submit to library. The hub (CC_HUB=1) also takes submissions,
+# matches them against a public copy, and publishes releases. Only public documents ever move here.
+import uuid
+import httpx
+from contractcomps import library as lib
+
+
+def _tokens():
+    """{token: college} from CC_LIBRARY_TOKENS ('Lane CC=abc;Rogue CC=def'), hub side."""
+    pairs = [x.split("=", 1) for x in os.environ.get("CC_LIBRARY_TOKENS", "").split(";") if "=" in x]
+    return {t.strip(): c.strip() for c, t in pairs if t.strip()}
+
+
+def _college_for(request):
+    t = request.headers.get("x-library-token", "")
+    college = next((c for k, c in _tokens().items() if secrets.compare_digest(k.encode(), t.encode())), None)
+    if not os.environ.get("CC_HUB") or not college:
+        raise HTTPException(403, "Not a library hub, or unknown library token")
+    return college
+
+
+def _admin_ok(form):
+    want = os.environ.get("CC_ADMIN_PASSWORD", "")
+    return bool(want) and secrets.compare_digest(str(form.get("admin") or "").encode(), want.encode())
+
+
+def _intake_dir():
+    d = instance.data_dir() / "intake"
+    d.mkdir(exist_ok=True)
+    return d
+
+
+def _intake():
+    out = []
+    for d in sorted(_intake_dir().iterdir()):
+        if (d / "meta.json").exists():
+            out.append(json.loads((d / "meta.json").read_text()))
+    return out
+
+
+def _save_meta(m):
+    (_intake_dir() / m["id"] / "meta.json").write_text(json.dumps(m))
+
+
+def library_page(msg="", warn=None):
+    kinds = "".join(f"<option value='{k}'>{escape(v)}</option>" for k, v in lib.KINDS.items())
+    hub = os.environ.get("CC_LIBRARY_URL", "")
+    warn_html = ""
+    if warn:
+        warn_html = (f"<p style='color:#a11'>Check before sending: {escape(', '.join(warn['flags']))}. Tracked changes, comments "
+                     "or highlights can carry bargaining notes. Send the clean, signed copy instead, or tick the box to send this one.</p>")
+    queue = ""
+    if os.environ.get("CC_HUB"):
+        items = _intake()
+        queue = "<div class='panel'><h3>Hub: review queue</h3>" + (_rows_html(
+            ["Received", "College", "Kind", "File", "Plan year", "Status"],
+            [{"cells": [m["received"][:10], m["college"], lib.KINDS.get(m["kind"], m["kind"]), m["name"], m.get("plan_year", ""),
+                        m["status"]], "cite": "Submission", "href": f"/library/queue/{m['id']}"} for m in items[::-1]])
+            if items else "<p class='note'>No submissions.</p>") + """<form method='post' action='/library/publish'>
+<p>Admin password <input type='password' name='admin'> <button class='btn'>Publish a library release</button></p></form></div>"""
+    return page("Contract library", f"""<p><a href="/">Comparisons</a></p><h2>Contract library</h2>
+{f"<p style='color:#a11'>{escape(msg)}</p>" if msg else ""}
+<p>{escape(library_note())}. Comparator data comes only from public, ratified copies: a college or union website, a board
+packet, a public-records response, or OEBB, PEBB and PERS publications.</p>
+<form class='panel' method='post' action='/library/update'><h3>Check for updates</h3>
+<p class='note'>Downloads the newest library release{' from ' + escape(hub) if hub else ' (no library address is set on this copy)'}.
+Only public library files are replaced; this copy's settings and anything in memory are not touched.</p>
+<p>Admin password <input type='password' name='admin'> <button class='btn'>Check for updates</button></p></form>
+<form class='panel' method='post' action='/library/submit' enctype='multipart/form-data'><h3>Submit to library</h3>
+<p class='note'>Sends this one file, and nothing else from this copy, to the library for review. It becomes comparator data
+only after it is matched to a public, ratified copy. Use this for your current contracts, side letters, benefit rate sheets
+and salary schedules.</p>{warn_html}
+<p>File <input type='file' name='file' accept='.pdf,.docx,.txt'> Kind <select name='kind'>{kinds}</select></p>
+<p>Unit <input name='unit' size='30'> Effective date <input name='effective_date' placeholder='YYYY-MM-DD' size='11'>
+Plan year <input name='plan_year' placeholder='2026-27' size='8'></p>
+<p>Where is the public copy, if you know? <input name='source_url' size='60'></p>
+<label><input type='checkbox' name='confirm' value='yes'> Send it even if it has tracked changes or comments</label>
+<button class='btn'>Submit to library</button></form>{queue}""")
+
+
+def _reapply_library():
+    """Containers start from the image's data, so the last pulled release is applied again at start."""
+    p = instance.data_dir() / "release_applied.zip"
+    if p.exists() and not os.environ.get("CC_HUB"):
+        try:
+            lib.apply_release(HERE, p.read_bytes())
+        except (ValueError, KeyError):
+            pass                     # the copy keeps its built-in data; Check for updates fixes it
+
+
+_reapply_library()
+
+
+@app.get("/library", response_class=HTMLResponse)
+def library_home():
+    return library_page()
+
+
+@app.post("/library/update")
+async def library_update(request: Request):
+    form = await request.form()
+    if not _admin_ok(form):
+        return library_page("Wrong admin password (or admin is off on this copy); nothing changed.")
+    url, token = os.environ.get("CC_LIBRARY_URL", "").rstrip("/"), os.environ.get("CC_LIBRARY_TOKEN", "")
+    if not url:
+        return library_page("No library address is set on this copy (CC_LIBRARY_URL).")
+    try:
+        r = httpx.get(url + "/library/release.zip", headers={"x-library-token": token}, timeout=120)
+        r.raise_for_status()
+        date = lib.apply_release(HERE, r.content)
+        (instance.data_dir() / "release_applied.zip").write_bytes(r.content)   # re-applied at start (containers reset)
+    except (httpx.HTTPError, ValueError, KeyError) as e:
+        return library_page(f"Update failed: {type(e).__name__}: {instance.redact(e)[:200]}")
+    contract_pages.cache_clear()
+    return library_page(f"Updated: library as of {date}.")
+
+
+@app.post("/library/submit")
+async def library_submit(request: Request):
+    form = await request.form()
+    f = form.get("file")
+    data = await f.read() if f is not None and getattr(f, "filename", "") else b""
+    if not data:
+        return library_page("Choose a file to submit.")
+    if len(data) > analyzer.MAX_UPLOAD or not f.filename.lower().endswith((".pdf", ".docx", ".txt")):
+        return library_page("Submit a .pdf, .docx or .txt file under 20 MB.")
+    flags = lib.review_flags(f.filename, data)
+    if flags and form.get("confirm") != "yes":
+        return library_page(warn={"flags": flags})
+    url, token = os.environ.get("CC_LIBRARY_URL", "").rstrip("/"), os.environ.get("CC_LIBRARY_TOKEN", "")
+    if not url:
+        return library_page("No library address is set on this copy (CC_LIBRARY_URL), so nothing was sent.")
+    fields = {k: str(form.get(k) or "") for k in ("kind", "unit", "effective_date", "plan_year", "source_url")}
+    try:
+        r = httpx.post(url + "/library/intake", headers={"x-library-token": token}, data=fields,
+                       files={"file": (f.filename, data)}, timeout=120)
+        r.raise_for_status()
+    except httpx.HTTPError as e:
+        return library_page(f"Not sent: {type(e).__name__}. Try again later.")
+    return library_page(f"Sent {f.filename} to the library for review. Thank you.")
+
+
+# ----- hub only -----
+
+@app.post("/library/intake")
+async def library_intake(request: Request):
+    college = _college_for(request)
+    form = await request.form()
+    f = form.get("file")
+    data = await f.read() if f is not None else b""
+    name = Path(getattr(f, "filename", "") or "").name
+    if not data or len(data) > analyzer.MAX_UPLOAD or not name.lower().endswith((".pdf", ".docx", ".txt")):
+        raise HTTPException(400, "A .pdf, .docx or .txt file under 20 MB is required")
+    kind = str(form.get("kind") or "other")
+    m = {"id": uuid.uuid4().hex[:12], "college": college, "name": name, "kind": kind if kind in lib.KINDS else "other",
+         "received": time.strftime("%Y-%m-%dT%H:%M:%S"), "status": "waiting for a public copy",
+         "flags": lib.review_flags(name, data), **{k: str(form.get(k) or "")[:300] for k in ("unit", "effective_date", "plan_year", "source_url")}}
+    (_intake_dir() / m["id"]).mkdir()
+    (_intake_dir() / m["id"] / ("submitted_" + name)).write_bytes(data)
+    _save_meta(m)
+    return {"id": m["id"], "status": m["status"]}
+
+
+@app.get("/library/release.zip")
+def library_release(request: Request):
+    _college_for(request)
+    p = instance.data_dir() / "release.zip"
+    if not p.exists():
+        raise HTTPException(404, "No library release has been published yet")
+    return Response(p.read_bytes(), media_type="application/zip")
+
+
+@app.get("/library/version.json")
+def library_version(request: Request):
+    _college_for(request)
+    p = instance.data_dir() / "release.json"
+    return json.loads(p.read_text()) if p.exists() else {"date": None}
+
+
+def _hub_item(item_id):
+    if not os.environ.get("CC_HUB"):
+        raise HTTPException(404, "This copy is not the library hub")
+    p = _intake_dir() / re.sub(r"[^0-9a-f]", "", item_id) / "meta.json"
+    if not p.exists():
+        raise HTTPException(404, "No such submission")
+    return json.loads(p.read_text())
+
+
+def queue_page(m, msg=""):
+    srcs = "".join(f"<option value='{k}'>{escape(v)}</option>" for k, v in lib.SOURCES.items())
+    cmp = m.get("compare")
+    result = ""
+    if cmp:
+        result = (f"<p><b>{'Match' if cmp['match'] else 'Not a match'}</b>: {cmp['ratio']:.1%} of words line up."
+                  + (f" Numbers in the submission but not the public copy: {escape(', '.join(cmp['missing_numbers']))}." if cmp["missing_numbers"] else "")
+                  + "</p>" + (_rows_html(["Submission says", "Public copy says"],
+                                         [{"cells": [a or "(nothing)", b or "(nothing)"], "cite": "Word comparison"} for a, b in cmp["diffs"]])
+                              if cmp["diffs"] else ""))
+    rates = ("<p>Rates rows for the census Rates tab (optional; paste with header line, basis, value, wage_cap, applies_to_units, "
+             "fiscal_year, source). Every value must appear in the public copy.</p><textarea name='rates' rows='4' style='width:100%'></textarea>"
+             if m["kind"] in ("rate_sheet", "pers_rates") else "")
+    return page("Review submission", f"""<p><a href="/library">Library</a></p><h2>{escape(m['name'])}</h2>
+{f"<p style='color:#a11'>{escape(msg)}</p>" if msg else ""}
+<p>{escape(m['college'])} · {escape(lib.KINDS.get(m['kind'], m['kind']))} · unit {escape(m.get('unit', ''))} · effective
+{escape(m.get('effective_date', ''))} · plan year {escape(m.get('plan_year', ''))} · status <b>{escape(m['status'])}</b>
+{(' · flags: ' + escape(', '.join(m['flags']))) if m.get('flags') else ''}</p>
+<p class='note'>Suggested public copy: {escape(m.get('source_url') or 'none given')}</p>
+<form class='panel' method='post' action='/library/queue/{m['id']}' enctype='multipart/form-data'>
+<h3>1. Match against the public copy</h3><p>Public copy <input type='file' name='public' accept='.pdf,.docx,.txt'>
+source <select name='source_type'>{srcs}</select> address or records-request reference <input name='source_url' size='40'
+value='{escape(m.get('public_source_url') or m.get('source_url', ''))}'></p>
+<button class='btn' name='do' value='compare'>Compare</button>{result}
+<h3>2. Decide</h3>{rates}<p><label><input type='checkbox' name='override' value='yes'> Accept even though it is not a match
+(the public copy is what gets stored and cited)</label></p>
+<p>Admin password <input type='password' name='admin'> <button class='btn' name='do' value='accept'>Accept public copy into the library</button>
+<button class='btn' name='do' value='reject'>Reject</button></p></form>""")
+
+
+@app.get("/library/queue/{item_id}", response_class=HTMLResponse)
+def library_queue_item(item_id: str):
+    return queue_page(_hub_item(item_id))
+
+
+@app.post("/library/queue/{item_id}")
+async def library_queue_act(item_id: str, request: Request):
+    m = _hub_item(item_id)
+    form = await request.form()
+    d = _intake_dir() / m["id"]
+    pub = form.get("public")
+    pdata = await pub.read() if pub is not None and getattr(pub, "filename", "") else b""
+    if pdata:
+        pname = Path(pub.filename).name
+        if not pname.lower().endswith((".pdf", ".docx", ".txt")):
+            return queue_page(m, "The public copy must be a .pdf, .docx or .txt file.")
+        for old in d.glob("public_*"):
+            old.unlink()
+        (d / ("public_" + pname)).write_bytes(pdata)
+        m.update(public_name=pname, source_type=str(form.get("source_type") or ""), public_source_url=str(form.get("source_url") or "")[:300])
+    pub_path = next(d.glob("public_*"), None)
+    do = form.get("do")
+    if do == "reject":
+        if not _admin_ok(form):
+            return queue_page(m, "Wrong admin password; nothing changed.")
+        m["status"] = "rejected"
+        _save_meta(m)
+        return queue_page(m, "Rejected.")
+    if not pub_path:
+        return queue_page(m, "Add the public copy first.")
+    try:
+        sub_pages = analyzer.read_upload(m["name"], next(d.glob("submitted_*")).read_bytes())
+        pub_pages = analyzer.read_upload(pub_path.name[len("public_"):], pub_path.read_bytes())
+    except ValueError as e:
+        return queue_page(m, str(e))
+    m["compare"] = lib.compare(m["kind"], sub_pages, pub_pages)
+    m["status"] = "matched" if m["compare"]["match"] else "differs from the public copy"
+    if do != "accept":
+        _save_meta(m)
+        return queue_page(m)
+    if not _admin_ok(form):
+        _save_meta(m)
+        return queue_page(m, "Wrong admin password; not accepted.")
+    if not m["compare"]["match"] and form.get("override") != "yes":
+        _save_meta(m)
+        return queue_page(m, "Not a match: tick the box to accept anyway, or reject.")
+    if m.get("source_type") not in lib.SOURCES:
+        return queue_page(m, "Choose where the public copy came from.")
+    rate_rows = []
+    if (form.get("rates") or "").strip():
+        hdr, rate_rows = cs.read_text(str(form.get("rates")))
+        probs = lib.check_rates(rate_rows, pub_pages)
+        if probs:
+            _save_meta(m)
+            return queue_page(m, "Rates not accepted: " + "; ".join(probs[:5]))
+    if not m["public_name"].lower().endswith(".pdf"):
+        return queue_page(m, "The library stores PDFs so every cite has a page: add the public copy as a PDF.")
+    from collect import slug
+    contract = m["kind"] in ("contract", "side_letter")
+    stored = slug(m["college"], m.get("unit") or m["kind"], *([] if contract else [m["kind"], m.get("plan_year", "")])) + ".pdf"
+    (HERE / "pdfs").mkdir(exist_ok=True)
+    (HERE / "pdfs" / stored).write_bytes(pub_path.read_bytes())
+    lib.register(HERE, {"file": stored, "college": m["college"], "unit": m.get("unit", ""), "kind": m["kind"],
+                        "effective_date": m.get("effective_date", ""), "plan_year": m.get("plan_year", ""),
+                        "source_type": m["source_type"], "source_url": m.get("public_source_url", ""),
+                        "accepted_on": time.strftime("%Y-%m-%d"),
+                        "status": "accepted by Shane; extraction pending" if m["kind"] not in ("rate_sheet", "pers_rates") else "accepted by Shane"})
+    if contract:     # the existing collect/extract pipeline picks it up from the manifest
+        with open(HERE / "manifest.csv", "a", newline="", encoding="utf-8") as fh:
+            csv.writer(fh).writerow([m["college"], m.get("unit") or m["kind"], m.get("public_source_url", "")])
+    if rate_rows:
+        lib.add_rates(HERE, m["college"], m.get("plan_year", ""), m.get("effective_date", ""), rate_rows)
+    m["status"] = "accepted" + ("" if m["compare"]["match"] else " (with differences)")
+    _save_meta(m)
+    return queue_page(m, f"Accepted: stored as pdfs/{stored} and added to the library register. Contract extraction is a "
+                         "separate paid run (two independent model runs that must agree); start it with run_extract.py.")
+
+
+@app.post("/library/publish")
+async def library_publish(request: Request):
+    if not os.environ.get("CC_HUB"):
+        raise HTTPException(404, "This copy is not the library hub")
+    form = await request.form()
+    if not _admin_ok(form):
+        return library_page("Wrong admin password; nothing published.")
+    data, v = lib.build_release(HERE)
+    (instance.data_dir() / "release.zip").write_bytes(data)
+    (instance.data_dir() / "release.json").write_text(json.dumps({"date": v["date"], "files": len(v["files"])}))
+    return library_page(f"Published a release dated {v['date']} with {len(v['files'])} files.")

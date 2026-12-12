@@ -18,3 +18,6 @@ erb_text/
 *census*.csv
 *census*.tsv
 *Census*.csv
+
+# This copy's settings, encrypted API key and usage log (CC_DATA)
+instance/

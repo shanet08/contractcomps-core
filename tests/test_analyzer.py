@@ -74,6 +74,34 @@ def test_counters_need_the_box_ticked_and_cites_are_checked():
         web.LLM = None
 
 
+
+def test_no_key_mode_makes_no_call_and_checks_the_pasted_reply():
+    t = token()
+    calls = []
+
+    class Spy(StubLLM):
+        def complete(self, system, user):
+            calls.append(user)
+            return "{}"
+    web.LLM = Spy([])
+    try:
+        c.post(f"/analyze/{t}/counters", data={"terms": "wage_increase", "mode": "prompt"}, auth=AUTH)
+        html = c.get(f"/analyze/{t}", auth=AUTH).text
+        assert not calls and "Paste this into your chatbot" in html and "Return JSON only" in html
+        c.post(f"/analyze/{t}/counters/paste", data={"reply": "Sure! Here are some ideas."}, auth=AUTH)
+        assert "no options in the requested JSON" in c.get(f"/analyze/{t}", auth=AUTH).text
+        q = __import__("phase4").comparators(["wage_increase"])[0]
+        reply = {"options": [
+            {"title": "Borrowed", "language": "...", "rationale": "...",
+             "borrowed": [{"contract": q["contract"], "pdf_page": int(q["pdf_page"]), "quote": q["quote"][:60]}]},
+            {"title": "Invented", "language": "...", "rationale": "...",
+             "borrowed": [{"contract": q["contract"], "pdf_page": int(q["pdf_page"]), "quote": "salaries shall double every year forever"}]}]}
+        c.post(f"/analyze/{t}/counters/paste", data={"reply": "Here you go:\n" + json.dumps(reply)}, auth=AUTH)
+        html = c.get(f"/analyze/{t}", auth=AUTH).text
+        assert not calls and "cites checked" in html and "citation not on page" in html
+    finally:
+        web.LLM = None
+
 def test_bad_inputs():
     assert c.get("/analyze/nope", auth=AUTH).status_code == 404
     assert "Upload the proposal or paste" in post(proposal_text="").text

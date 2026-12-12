@@ -7,3 +7,7 @@ uvicorn
 python-docx
 httpx
 python-multipart
+openai
+google-genai
+cryptography
+openpyxl

@@ -43,7 +43,18 @@ def check_option(opt, pages_for):
 
 def draft(llm, article, proposal, comparators, pages_for, n=3):
     """[option dicts] or raises ValueError when the model's answer isn't usable JSON."""
-    data = parse_json(llm.complete(SYSTEM, build_prompt(article, proposal, comparators, n)))
+    return parse_reply(llm.complete(SYSTEM, build_prompt(article, proposal, comparators, n)), pages_for, n)
+
+
+def chat_prompt(article, proposal, comparators, n=3):
+    """The whole request as one message, for pasting into the user's own chatbot (no API key)."""
+    return SYSTEM + "\n\n" + build_prompt(article, proposal, comparators, n)
+
+
+def parse_reply(text, pages_for, n=3):
+    """Options from a model's (or a pasted chatbot's) answer, every borrowed quote checked against its page.
+    Raises ValueError when the answer isn't usable JSON."""
+    data = parse_json(text or "")
     if not data or not isinstance(data.get("options"), list):
         raise ValueError("model did not return options JSON")
-    return [check_option(o, pages_for) for o in data["options"][:n]]
+    return [check_option(o, pages_for) for o in data["options"][:n] if isinstance(o, dict)]

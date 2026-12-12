@@ -5,7 +5,8 @@ Usage (PowerShell, from this folder):
     $env:ANTHROPIC_API_KEY = "paste-your-key"
     python run_extract.py --dry-run          # shows how many calls, spends nothing
     python run_extract.py --limit 1          # one contract first
-    python run_extract.py                    # all contracts, 4 core clauses
+    python run_extract.py                    # all contracts, 4 core clauses (Batch API: half price,
+                                             # results usually within an hour; --no-batch to watch live)
     python run_extract.py --all-clauses      # all 14 clause types
     python run_extract.py --retry            # re-run what is not verified/accepted, plus rejected records
     python run_extract.py --files Rogue_CC_Faculty,Oregon_Coast --clauses wage_increase --force-pairs
@@ -24,7 +25,8 @@ except Exception:
 
 from contractcomps.pdftext import read_pages
 from contractcomps.taxonomy import BY_KEY, PAYMENT_TYPE_NOTES
-from contractcomps.extract import run_pair
+from contractcomps.extract import run_pair, extract_clause
+from contractcomps.llm import StubLLM, cost
 from contractcomps import reviews as rv
 
 CORE = ["wage_increase", "step_schedule", "one_time_payment", "reopener"]
@@ -72,6 +74,28 @@ class Retry:
                 print(f"   retrying after {type(e).__name__}", flush=True); time.sleep(wait)
 
 
+class _Recorder:
+    """Captures the prompt run_pair would send, without sending it."""
+    def __init__(self): self.prompt = None
+    def complete(self, system, user):
+        self.prompt = (system, user)
+        return "{}"
+
+
+def run_batched(jobs, llm, batch_id=None, on_created=print):
+    """jobs: list of (pages, clause, exclude, groups). Sends both runs of every pair in one
+    batch, then replays run_pair on the replies, so checking and the two-run rule are unchanged."""
+    prompts = {}
+    for i, (pages, clause, exclude, groups) in enumerate(jobs):
+        rec = _Recorder()
+        extract_clause(pages, clause, rec, exclude, groups)
+        if rec.prompt:                            # no candidate pages -> no call needed
+            prompts[f"p{i}a"] = prompts[f"p{i}b"] = rec.prompt
+    replies = llm.batch(prompts, batch_id=batch_id, on_created=on_created) if prompts else {}
+    return [run_pair(pages, clause, StubLLM([replies.get(f"p{i}a", ""), replies.get(f"p{i}b", "")]),
+                     exclude, groups) for i, (pages, clause, exclude, groups) in enumerate(jobs)]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
@@ -91,6 +115,10 @@ def main():
     ap.add_argument("--retry", action="store_true",
                     help="re-run contract/clause pairs with any record that is not verified-and-agreed "
                          "or accepted by a person, or that a person rejected")
+    ap.add_argument("--no-batch", action="store_true",
+                    help="send calls one at a time (full price, results as you watch) instead of "
+                         "the Batch API (half price, results usually within an hour)")
+    ap.add_argument("--batch-id", default="", help="collect a batch already sent (printed when it was sent)")
     a = ap.parse_args()
 
     keys = [k for k in a.clauses.split(",") if k] or (list(BY_KEY) if a.all_clauses else CORE)
@@ -118,13 +146,30 @@ def main():
     print(f"{len(files)} contracts x {len(keys)} clauses; {len(todo)} to run (up to {2*len(todo)} model calls)")
     if a.dry_run:
         for f, k in todo: print(f"   {os.path.basename(f)} :: {k}")
-        print("Dry run: nothing sent. Rough cost is $0.03 to $0.06 per clause (two calls)."); return
+        print("Dry run: nothing sent. Rough cost is about $0.02 per clause with the Batch API, $0.04 with --no-batch."); return
     if not os.environ.get("ANTHROPIC_API_KEY"):
         sys.exit('No key found. In PowerShell run:  $env:ANTHROPIC_API_KEY = "your-key"')
 
     from contractcomps.llm import AnthropicLLM
-    llm = Retry(AnthropicLLM())
+    base = AnthropicLLM()
+    llm = Retry(base)
     pages_cache = {}
+    if not a.no_batch:
+        for f, _ in todo:
+            if f not in pages_cache: pages_cache[f] = read_pages(f)
+        jobs = [(pages_cache[f], BY_KEY[k], rv.rejected(f"{os.path.basename(f)}|{k}", reviews, groups), groups)
+                for f, k in todo]
+        def saved(bid):
+            open(CACHE + ".batch.txt", "w").write(bid + "\n")
+            print(f"Batch sent: {bid}. Waiting for results (usually under an hour). If this window closes, "
+                  f"run the same command with --batch-id {bid}", flush=True)
+        for (f, k), new in zip(todo, run_batched(jobs, base, a.batch_id or None, saved)):
+            name = os.path.basename(f)
+            for old in pair_records(cache, name, k): del cache[old]
+            for r in new: cache[f"{name}|{k}|{r['group']}"] = r
+        json.dump(cache, open(CACHE, "w", encoding="utf-8"), indent=1)
+        print(f"Batch done: about ${cost(base.model, *base.last_usage) / 2:.2f} (half the list price)")
+        todo = []
     for i, (f, k) in enumerate(todo, 1):
         name = os.path.basename(f)
         if f not in pages_cache: pages_cache[f] = read_pages(f)

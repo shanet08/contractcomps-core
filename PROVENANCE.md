@@ -37,7 +37,7 @@ audit's public-only spec, not copied from the earlier code.
 | `contractcomps/risk.py` | public | Starter rules (general labor-relations practice), plus employer-side rules written Dec 12 2026 from Oregon PECBA (ORS 243.650, 243.698, 243.746) and comparator contracts in this corpus; each carries its basis. The earlier repo's employer-side rules were not reused |
 | `contractcomps/census.py` | public | In-memory census loader; unit rules and rate-sheet names are user input or match the published rate-sheet format |
 | `contractcomps/costing.py` | public | Roster costing engine (generic); its earlier check against a private workbook was dropped, public fixtures remain |
-| `contractcomps/redline.py` | public | Word-level redline and markup reader (generic). To re-validate on public tentative-agreement redlines |
+| `contractcomps/redline.py` | public | Word-level redline and markup reader (generic). Re-checked Dec 12 2026 on two public versions of the COCC Faculty Forum contract (tests/test_redline.py); PDF split-word artifacts no longer count as changes |
 | `contractcomps/__init__.py`, `contractcomps/articles.py`, `contractcomps/erb.py`, `contractcomps/exhibit.py`, `contractcomps/extract.py`, `contractcomps/llm.py`, `contractcomps/pdftext.py`, `contractcomps/proposal.py`, `contractcomps/raises.py`, `contractcomps/refemp.py`, `contractcomps/reviews.py`, `contractcomps/taxonomy.py`, `contractcomps/verify.py`, `contractcomps/workload.py` | public | Extraction engine and readers of public contracts and records |
 | `manifest.csv` | public | Public contract URLs |
 | `extractions.csv`, `extractions.json` | public | Facts quoted from public contracts, with PDF and printed pages |

@@ -56,13 +56,19 @@ def redline(base, new):
     """[(op, words)] with op in equal / delete / insert, turning base into new."""
     out = []
     for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, base, new, autojunk=False).get_opcodes():
+        if op == "replace" and _letters(base[i1:i2]) == _letters(new[j1:j2]):
+            op = "equal"    # only spacing or hyphens differ: a PDF split a word ("bargaini ng", "full -time")
         if op in ("delete", "replace"):
             out.append(("delete", base[i1:i2]))
         if op in ("insert", "replace"):
             out.append(("insert", new[j1:j2]))
         if op == "equal":
-            out.append(("equal", base[i1:i2]))
+            out.append(("equal", new[j1:j2]))
     return out
+
+
+def _letters(ws):
+    return re.sub(r"[\W_]", "", "".join(ws)).lower()
 
 
 def changed_positions(base, new):

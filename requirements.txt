@@ -1,0 +1,9 @@
+pypdf
+pytest
+truststore
+anthropic
+fastapi
+uvicorn
+python-docx
+httpx
+python-multipart

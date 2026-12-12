@@ -1,0 +1,51 @@
+# Provenance
+
+Where every file in this repository comes from. The core holds **public-source material only**: published
+collective bargaining agreements, salary schedules and benefit rate sheets that their owners post publicly,
+public board items, Oregon ERB records, and code with no private employer or union content.
+
+History: this repository was started on December 12, 2026 with fresh history. It was seeded file by file from
+the earlier `shanet08/contractcomps` repository at commit `ccd5668`, keeping only files that the clean-room
+audit ("ContractComps clean-room audit and rebuild plan", Dec 12 2026) tagged as public-source. Files and lines that
+came from or were tuned on a private employer source (a bargaining cost workbook, a bargaining tracker, team
+markups, employer payroll knowledge) were left out or rewritten from the public-only specs in that audit.
+`tests/test_provenance.py` fails the build if a private-source marker or an unrecorded Google Drive link appears,
+or if a file is missing from this table.
+
+Tags: **public** = from a public source or generic code; **rewritten** = written fresh on Dec 12 2026 from the
+audit's public-only spec, not copied from the earlier code.
+
+| Path | Tag | Source and notes |
+|---|---|---|
+| `README.md` | public | Setup and repository rules |
+| `PROVENANCE.md` | public | This file |
+| `.gitignore` | public | Keeps PDFs, Office files, census files and local outputs out of git |
+| `requirements.txt` | public | Python packages |
+| `docs/` | public | Roadmap for Oregon community colleges |
+| `collect.py` | public | Downloads public contract PDFs listed in manifest.csv |
+| `run_extract.py`, `reverify.py`, `try_quote.py` | public | Extraction runs and checks on public contracts |
+| `step_schedules_v2.py` | public | Step % from salary schedules printed in public contracts |
+| `phase0.py`, `phase3.py`, `phase6.py` | public | Known-answer checks on public contracts (articles, workload terms, wage increases) |
+| `phase4.py` | public | Counter-option drafter runner; LCC-specific wording removed |
+| `erb_index.py` | public | Index of Oregon ERB orders and arbitration awards (public records) |
+| `exhibit.py` | public | Word/Excel exhibit export; cost-out input documented generically |
+| `app.py` | public | Web app. Removed: LCC defaults (LCCEA preselect, Lane CC fallback, real proposal name placeholder), the per-1% cost figures from a private workbook, the reviewer's years-to-top figures, LCC wording. Home college, side, pay schedules and rate sheet are settings (CC_HOME, CC_SIDE, CC_PAY_SCHEDULES, CC_RATE_SHEET) |
+| `analyzer.py` | rewritten | Report pipeline kept; history and cost-out now use `contractcomps/history.py` and `contractcomps/costout.py`; risk side from CC_SIDE |
+| `contractcomps/history.py` | rewritten | Article history from document names (date, party, kind); party words configurable. Replaces a module built on a private bargaining tracker's columns |
+| `contractcomps/costout.py` | rewritten | Plain line-item cost-out (Item, Type, Cost, FTE, Reference, Notes, Previous cost). Replaces a reader built on a private cost workbook's layout |
+| `contractcomps/drafting.py` | public | Verbatim-quote drafting; side is a setting (was fixed to management) |
+| `contractcomps/risk.py` | public | Starter rules 1-9 (general labor-relations practice). Employer-side rules 10-18 were left out; new rules are to be written from PECBA, ERB records and comparator language, each cited |
+| `contractcomps/census.py` | public | In-memory census loader; unit rules and rate-sheet names are user input or match the published rate-sheet format |
+| `contractcomps/costing.py` | public | Roster costing engine (generic); its earlier check against a private workbook was dropped, public fixtures remain |
+| `contractcomps/redline.py` | public | Word-level redline and markup reader (generic). To re-validate on public tentative-agreement redlines |
+| `contractcomps/__init__.py`, `contractcomps/articles.py`, `contractcomps/erb.py`, `contractcomps/exhibit.py`, `contractcomps/extract.py`, `contractcomps/llm.py`, `contractcomps/pdftext.py`, `contractcomps/proposal.py`, `contractcomps/raises.py`, `contractcomps/refemp.py`, `contractcomps/reviews.py`, `contractcomps/taxonomy.py`, `contractcomps/verify.py`, `contractcomps/workload.py` | public | Extraction engine and readers of public contracts and records |
+| `manifest.csv` | public | Public contract URLs |
+| `extractions.csv`, `extractions.json` | public | Facts quoted from public contracts, with PDF and printed pages |
+| `reviews.csv` | public | Review decisions on quotes from public contracts |
+| `data/benefits_extractions_2026-12-09.csv`, `data/step_schedules_v2.csv` | public | From public contracts |
+| `data/cc_wage_increases_2026-12-05.csv` | public | Wage clauses of public contracts; PCC rows from public board items 26-069/26-070 |
+| `data/corrections.csv`, `data/reviews_claude_2026-12-10.csv`, `data/schedule_fixes.csv` | public | Reviewed fixes to readings of public contracts |
+| `data/lane_payroll_schedules_2026-27.csv`, `data/lane_insurance_rates_2026-27.csv`, `data/premiums.csv` | public | Lane CC published 2026-27 salary schedules and benefit rate sheets (inside.lanecc.edu, open without sign-in, confirmed Dec 12 2026) |
+| `data/step_schedules_extra.csv`, `data/supplements.csv` | public | Published schedules and rate sheets of Lane, PCC, COCC and Columbia Gorge, each row with its source URL |
+| `tests/` | public | Made-up text and numbers, or public contract data. Fixtures that copied a private workbook or real proposal names were replaced with invented values |
+| `raises_by_fy.csv` | public | Generated by phase6.py from public data (gitignored) |

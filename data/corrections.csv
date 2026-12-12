@@ -1,0 +1,13 @@
+file,clause,group,field,value,note,reviewer,date
+Lane_CC_Faculty_LCCEA_2025_2029.pdf,grievance,all,step_count,2,informal step plus Level 1 before arbitration (steps now count informal steps everywhere),Claude,2026-12-10
+Mt_Hood_CC_Classified.pdf,grievance,all,step_count,4,informal step plus Steps 1-3 before arbitration at Step 4,Claude,2026-12-10
+Southwestern_Oregon_CC_Classified_AFT_3972.pdf,grievance,all,step_count,3,informal procedure plus Steps 1-2 before arbitration at Step 3,Claude,2026-12-10
+Clackamas_CC_Classified.pdf,retirement,classified,pers_pickup_pct,6%,"PDF page 54 says ""The College shall pay the six percent (6%) employee contribution""",Claude,2026-12-10
+Linn_Benton_CC_Classified_IACE.pdf,retirement,all,pers_pickup_pct,6%,"PDF page 62 says ""The College shall assume and pay the six percent (6%) employee contribution""",Claude,2026-12-10
+Linn_Benton_CC_Classified_IACE.pdf,retirement,all,who_pays,College,"PDF page 62 says ""The College shall assume and pay the six percent (6%) employee contribution""",Claude,2026-12-10
+Central_Oregon_CC_Faculty_Forum_2026_2029_new.pdf,health_insurance,full-time faculty,employer_share_pct,90%,"92% starts October 2027; for October 2026 to September 2027 PDF page 44 says ""No change from terms of 2023-26 CBA"", which is 90%/10%",Claude,2026-12-10
+Central_Oregon_CC_Faculty_Forum_2026_2029_new.pdf,health_insurance,full-time faculty,employee_share,10%,"92% starts October 2027; for October 2026 to September 2027 PDF page 44 says ""No change from terms of 2023-26 CBA"", which is 90%/10%",Claude,2026-12-10
+Southwestern_Oregon_CC_Faculty.pdf,holidays,faculty members on eleven 11 or twelve 12 month appointment,holiday_count,11,these 4 are in addition to the 7 in section 24.1,Claude,2026-12-10
+Central_Oregon_CC_Classified_CACOCC_2025_2028.pdf,holidays,all,holiday_count,15,10 named days plus the five paid working days of winter break,Claude,2026-12-10
+Columbia_Gorge_CC_Classified_AFT_4754.pdf,holidays,all,holiday_count,9 plus the winter closure,"nine named days plus the days between Christmas Eve and New Year’s Day, whose number changes each year",Claude,2026-12-10
+Columbia_Gorge_CC_Academic_professionals_and_faculty.pdf,holidays,academic professional,holiday_count,9 plus the winter closure,"nine named days plus the days between Christmas Eve and New Year’s Day, whose number changes each year",Claude,2026-12-10

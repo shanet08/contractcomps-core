@@ -1,0 +1,20 @@
+# Public layer only. Never commit LCC files (proposals, costing, tracker, Interpretation Register).
+pdfs/
+*.pdf
+*.bak*
+*.backup*
+extractions.backup*
+reviews.backup*
+reviews_pending*.csv
+__pycache__/
+.pytest_cache/
+.env
+*.docx
+*.xlsx
+raises_by_fy.csv
+erb_text/
+
+# Employee census files are LCC data: never commit one (the app reads them in memory only)
+*census*.csv
+*census*.tsv
+*Census*.csv

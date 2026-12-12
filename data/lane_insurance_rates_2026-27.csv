@@ -1,0 +1,353 @@
+﻿group,pdf_page,plan,tier,medical,dental,vision,supplemental,total,employer,employee
+classified,1,"Moda Medical Plan 1, Dental Premier Plan 1, Opal Vision",EE Only,850.58,71.48,21.83,0.0,943.89,943.89,0.0
+classified,1,"Moda Medical Plan 1, Dental Premier Plan 1, Opal Vision",EE + Sp/Partner,1871.25,141.62,47.99,0.0,2060.86,2048.16,12.7
+classified,1,"Moda Medical Plan 1, Dental Premier Plan 1, Opal Vision",EE + Child(ren),1616.13,157.47,41.4,0.0,1815.0,1812.8,2.2
+classified,1,"Moda Medical Plan 1, Dental Premier Plan 1, Opal Vision",Full Family,2636.85,233.2,67.6,0.0,2937.65,2901.53,36.12
+classified,1,"Moda Medical Plan 1, Dental Premier Plan 6, Opal Vision",EE Only,850.58,48.21,21.83,0.0,920.62,920.62,0.0
+classified,1,"Moda Medical Plan 1, Dental Premier Plan 6, Opal Vision",EE + Sp/Partner,1871.25,95.42,47.99,0.0,2014.66,2014.66,0.0
+classified,1,"Moda Medical Plan 1, Dental Premier Plan 6, Opal Vision",EE + Child(ren),1616.13,96.86,41.4,0.0,1754.39,1754.39,0.0
+classified,1,"Moda Medical Plan 1, Dental Premier Plan 6, Opal Vision",Full Family,2636.85,147.98,67.6,0.0,2852.43,2852.43,0.0
+classified,1,"Moda Medical Plan 1, Willamette Dental, Opal Vision",EE Only,850.58,49.79,21.83,0.0,922.2,922.2,0.0
+classified,1,"Moda Medical Plan 1, Willamette Dental, Opal Vision",EE + Sp/Partner,1871.25,99.63,47.99,0.0,2018.87,2018.87,0.0
+classified,1,"Moda Medical Plan 1, Willamette Dental, Opal Vision",EE + Child(ren),1616.13,106.11,41.4,0.0,1763.64,1763.64,0.0
+classified,1,"Moda Medical Plan 1, Willamette Dental, Opal Vision",Full Family,2636.85,159.14,67.6,0.0,2863.59,2863.59,0.0
+classified,1,"Moda Medical Plan 1, Dental Premier Plan 1, VSP Choice Plus Vision",EE Only,850.58,71.48,14.15,0.0,936.21,936.21,0.0
+classified,1,"Moda Medical Plan 1, Dental Premier Plan 1, VSP Choice Plus Vision",EE + Sp/Partner,1871.25,141.62,31.14,0.0,2044.01,2044.01,0.0
+classified,1,"Moda Medical Plan 1, Dental Premier Plan 1, VSP Choice Plus Vision",EE + Child(ren),1616.13,157.47,26.9,0.0,1800.5,1800.5,0.0
+classified,1,"Moda Medical Plan 1, Dental Premier Plan 1, VSP Choice Plus Vision",Full Family,2636.85,233.2,43.87,0.0,2913.92,2901.53,12.39
+classified,1,"Moda Medical Plan 1, Dental Premier Plan 6, VSP Choice Plus Vision",EE Only,850.58,48.21,14.15,0.0,912.94,912.94,0.0
+classified,1,"Moda Medical Plan 1, Dental Premier Plan 6, VSP Choice Plus Vision",EE + Sp/Partner,1871.25,95.42,31.14,0.0,1997.81,1997.81,0.0
+classified,1,"Moda Medical Plan 1, Dental Premier Plan 6, VSP Choice Plus Vision",EE + Child(ren),1616.13,96.86,26.9,0.0,1739.89,1739.89,0.0
+classified,1,"Moda Medical Plan 1, Dental Premier Plan 6, VSP Choice Plus Vision",Full Family,2636.85,147.98,43.87,0.0,2828.7,2828.7,0.0
+classified,1,"Moda Medical Plan 1, Willamette Dental, VSP Choice Plus Vision",EE Only,850.58,49.79,14.15,0.0,914.52,914.52,0.0
+classified,1,"Moda Medical Plan 1, Willamette Dental, VSP Choice Plus Vision",EE + Sp/Partner,1871.25,99.63,31.14,0.0,2002.02,2002.02,0.0
+classified,1,"Moda Medical Plan 1, Willamette Dental, VSP Choice Plus Vision",EE + Child(ren),1616.13,106.11,26.9,0.0,1749.14,1749.14,0.0
+classified,1,"Moda Medical Plan 1, Willamette Dental, VSP Choice Plus Vision",Full Family,2636.85,159.14,43.87,0.0,2839.86,2839.86,0.0
+classified,2,"Moda Medical Plan 2, Dental Premier Plan 1, Opal Vision",EE Only,789.05,71.48,21.83,0.0,882.36,882.36,0.0
+classified,2,"Moda Medical Plan 2, Dental Premier Plan 1, Opal Vision",EE + Sp/Partner,1735.89,141.62,47.99,0.0,1925.5,1925.5,0.0
+classified,2,"Moda Medical Plan 2, Dental Premier Plan 1, Opal Vision",EE + Child(ren),1499.21,157.47,41.4,0.0,1698.08,1698.08,0.0
+classified,2,"Moda Medical Plan 2, Dental Premier Plan 1, Opal Vision",Full Family,2446.07,233.2,67.6,0.0,2746.87,2746.87,0.0
+classified,2,"Moda Medical Plan 2, Dental Premier Plan 6, Opal Vision",EE Only,789.05,48.21,21.83,0.0,859.09,859.09,0.0
+classified,2,"Moda Medical Plan 2, Dental Premier Plan 6, Opal Vision",EE + Sp/Partner,1735.89,95.42,47.99,0.0,1879.3,1879.3,0.0
+classified,2,"Moda Medical Plan 2, Dental Premier Plan 6, Opal Vision",EE + Child(ren),1499.21,96.86,41.4,0.0,1637.47,1637.47,0.0
+classified,2,"Moda Medical Plan 2, Dental Premier Plan 6, Opal Vision",Full Family,2446.07,147.98,67.6,0.0,2661.65,2661.65,0.0
+classified,2,"Moda Medical Plan 2, Willamette Dental, Opal Vision",EE Only,789.05,49.79,21.83,0.0,860.67,860.67,0.0
+classified,2,"Moda Medical Plan 2, Willamette Dental, Opal Vision",EE + Sp/Partner,1735.89,99.63,47.99,0.0,1883.51,1883.51,0.0
+classified,2,"Moda Medical Plan 2, Willamette Dental, Opal Vision",EE + Child(ren),1499.21,106.11,41.4,0.0,1646.72,1646.72,0.0
+classified,2,"Moda Medical Plan 2, Willamette Dental, Opal Vision",Full Family,2446.07,159.14,67.6,0.0,2672.81,2672.81,0.0
+classified,2,"Moda Medical Plan 2, Dental Premier Plan 1, VSP Choice Plus Vision",EE Only,789.05,71.48,14.15,0.0,874.68,874.68,0.0
+classified,2,"Moda Medical Plan 2, Dental Premier Plan 1, VSP Choice Plus Vision",EE + Sp/Partner,1735.89,141.62,31.14,0.0,1908.65,1908.65,0.0
+classified,2,"Moda Medical Plan 2, Dental Premier Plan 1, VSP Choice Plus Vision",EE + Child(ren),1499.21,157.47,26.9,0.0,1683.58,1683.58,0.0
+classified,2,"Moda Medical Plan 2, Dental Premier Plan 1, VSP Choice Plus Vision",Full Family,2446.07,233.2,43.87,0.0,2723.14,2723.14,0.0
+classified,2,"Moda Medical Plan 2, Dental Premier Plan 6, VSP Choice Plus Vision",EE Only,789.05,48.21,14.15,0.0,851.41,851.41,0.0
+classified,2,"Moda Medical Plan 2, Dental Premier Plan 6, VSP Choice Plus Vision",EE + Sp/Partner,1735.89,95.42,31.14,0.0,1862.45,1862.45,0.0
+classified,2,"Moda Medical Plan 2, Dental Premier Plan 6, VSP Choice Plus Vision",EE + Child(ren),1499.21,96.86,26.9,0.0,1622.97,1622.97,0.0
+classified,2,"Moda Medical Plan 2, Dental Premier Plan 6, VSP Choice Plus Vision",Full Family,2446.07,147.98,43.87,0.0,2637.92,2637.92,0.0
+classified,2,"Moda Medical Plan 2, Willamette Dental, VSP Choice Plus Vision",EE Only,789.05,49.79,14.15,0.0,852.99,852.99,0.0
+classified,2,"Moda Medical Plan 2, Willamette Dental, VSP Choice Plus Vision",EE + Sp/Partner,1735.89,99.63,31.14,0.0,1866.66,1866.66,0.0
+classified,2,"Moda Medical Plan 2, Willamette Dental, VSP Choice Plus Vision",EE + Child(ren),1499.21,106.11,26.9,0.0,1632.22,1632.22,0.0
+classified,2,"Moda Medical Plan 2, Willamette Dental, VSP Choice Plus Vision",Full Family,2446.07,159.14,43.87,0.0,2649.08,2649.08,0.0
+classified,3,"Moda Medical Plan 6, Dental Premier Plan 1, Opal Vision",EE Only,658.62,71.48,21.83,0.0,751.93,751.93,0.0
+classified,3,"Moda Medical Plan 6, Dental Premier Plan 1, Opal Vision",EE + Sp/Partner,1448.96,141.62,47.99,0.0,1638.57,1638.57,0.0
+classified,3,"Moda Medical Plan 6, Dental Premier Plan 1, Opal Vision",EE + Child(ren),1251.41,157.47,41.4,0.0,1450.28,1450.28,0.0
+classified,3,"Moda Medical Plan 6, Dental Premier Plan 1, Opal Vision",Full Family,2041.75,233.2,67.6,0.0,2342.55,2342.55,0.0
+classified,3,"Moda Medical Plan 6, Dental Premier Plan 6, Opal Vision",EE Only,658.62,48.21,21.83,0.0,728.66,728.66,0.0
+classified,3,"Moda Medical Plan 6, Dental Premier Plan 6, Opal Vision",EE + Sp/Partner,1448.96,95.42,47.99,0.0,1592.37,1592.37,0.0
+classified,3,"Moda Medical Plan 6, Dental Premier Plan 6, Opal Vision",EE + Child(ren),1251.41,96.86,41.4,0.0,1389.67,1389.67,0.0
+classified,3,"Moda Medical Plan 6, Dental Premier Plan 6, Opal Vision",Full Family,2041.75,147.98,67.6,0.0,2257.33,2257.33,0.0
+classified,3,"Moda Medical Plan 6, Willamette Dental, Opal Vision",EE Only,658.62,49.79,21.83,0.0,730.24,730.24,0.0
+classified,3,"Moda Medical Plan 6, Willamette Dental, Opal Vision",EE + Sp/Partner,1448.96,99.63,47.99,0.0,1596.58,1596.58,0.0
+classified,3,"Moda Medical Plan 6, Willamette Dental, Opal Vision",EE + Child(ren),1251.41,106.11,41.4,0.0,1398.92,1398.92,0.0
+classified,3,"Moda Medical Plan 6, Willamette Dental, Opal Vision",Full Family,2041.75,159.14,67.6,0.0,2268.49,2268.49,0.0
+classified,3,"Moda Medical Plan 6, Dental Premier Plan 1, VSP Choice Plus Vision",EE Only,658.62,71.48,14.15,0.0,744.25,744.25,0.0
+classified,3,"Moda Medical Plan 6, Dental Premier Plan 1, VSP Choice Plus Vision",EE + Sp/Partner,1448.96,141.62,31.14,0.0,1621.72,1621.72,0.0
+classified,3,"Moda Medical Plan 6, Dental Premier Plan 1, VSP Choice Plus Vision",EE + Child(ren),1251.41,157.47,26.9,0.0,1435.78,1435.78,0.0
+classified,3,"Moda Medical Plan 6, Dental Premier Plan 1, VSP Choice Plus Vision",Full Family,2041.75,233.2,43.87,0.0,2318.82,2318.82,0.0
+classified,3,"Moda Medical Plan 6, Dental Premier Plan 6, VSP Choice Plus Vision",EE Only,658.62,48.21,14.15,0.0,720.98,720.98,0.0
+classified,3,"Moda Medical Plan 6, Dental Premier Plan 6, VSP Choice Plus Vision",EE + Sp/Partner,1448.96,95.42,31.14,0.0,1575.52,1575.52,0.0
+classified,3,"Moda Medical Plan 6, Dental Premier Plan 6, VSP Choice Plus Vision",EE + Child(ren),1251.41,96.86,26.9,0.0,1375.17,1375.17,0.0
+classified,3,"Moda Medical Plan 6, Dental Premier Plan 6, VSP Choice Plus Vision",Full Family,2041.75,147.98,43.87,0.0,2233.6,2233.6,0.0
+classified,3,"Moda Medical Plan 6, Willamette Dental, VSP Choice Plus Vision",EE Only,658.62,49.79,14.15,0.0,722.56,722.56,0.0
+classified,3,"Moda Medical Plan 6, Willamette Dental, VSP Choice Plus Vision",EE + Sp/Partner,1448.96,99.63,31.14,0.0,1579.73,1579.73,0.0
+classified,3,"Moda Medical Plan 6, Willamette Dental, VSP Choice Plus Vision",EE + Child(ren),1251.41,106.11,26.9,0.0,1384.42,1384.42,0.0
+classified,3,"Moda Medical Plan 6, Willamette Dental, VSP Choice Plus Vision",Full Family,2041.75,159.14,43.87,0.0,2244.76,2244.76,0.0
+classified,4,"Kaiser Medical Plan 1, Dental Premier Plan 1, Opal Vision",EE Only,755.79,71.48,21.83,0.0,849.1,849.1,0.0
+classified,4,"Kaiser Medical Plan 1, Dental Premier Plan 1, Opal Vision",EE + Sp/Partner,1662.73,141.62,47.99,0.0,1852.34,1852.34,0.0
+classified,4,"Kaiser Medical Plan 1, Dental Premier Plan 1, Opal Vision",EE + Child(ren),1435.99,157.47,41.4,0.0,1634.86,1634.86,0.0
+classified,4,"Kaiser Medical Plan 1, Dental Premier Plan 1, Opal Vision",Full Family,2342.94,233.2,67.6,0.0,2643.74,2643.74,0.0
+classified,4,"Kaiser Medical Plan 1, Dental Premier Plan 6, Opal Vision",EE Only,755.79,48.21,21.83,0.0,825.83,825.83,0.0
+classified,4,"Kaiser Medical Plan 1, Dental Premier Plan 6, Opal Vision",EE + Sp/Partner,1662.73,95.42,47.99,0.0,1806.14,1806.14,0.0
+classified,4,"Kaiser Medical Plan 1, Dental Premier Plan 6, Opal Vision",EE + Child(ren),1435.99,96.86,41.4,0.0,1574.25,1574.25,0.0
+classified,4,"Kaiser Medical Plan 1, Dental Premier Plan 6, Opal Vision",Full Family,2342.94,147.98,67.6,0.0,2558.52,2558.52,0.0
+classified,4,"Kaiser Medical Plan 1, Willamette Dental, Opal Vision",EE Only,755.79,49.79,21.83,0.0,827.41,827.41,0.0
+classified,4,"Kaiser Medical Plan 1, Willamette Dental, Opal Vision",EE + Sp/Partner,1662.73,99.63,47.99,0.0,1810.35,1810.35,0.0
+classified,4,"Kaiser Medical Plan 1, Willamette Dental, Opal Vision",EE + Child(ren),1435.99,106.11,41.4,0.0,1583.5,1583.5,0.0
+classified,4,"Kaiser Medical Plan 1, Willamette Dental, Opal Vision",Full Family,2342.94,159.14,67.6,0.0,2569.68,2569.68,0.0
+classified,4,"Kaiser Medical Plan 1, Dental Premier Plan 1, VSP Choice Plus Vision",EE Only,755.79,71.48,14.15,0.0,841.42,841.42,0.0
+classified,4,"Kaiser Medical Plan 1, Dental Premier Plan 1, VSP Choice Plus Vision",EE + Sp/Partner,1662.73,141.62,31.14,0.0,1835.49,1835.49,0.0
+classified,4,"Kaiser Medical Plan 1, Dental Premier Plan 1, VSP Choice Plus Vision",EE + Child(ren),1435.99,157.47,26.9,0.0,1620.36,1620.36,0.0
+classified,4,"Kaiser Medical Plan 1, Dental Premier Plan 1, VSP Choice Plus Vision",Full Family,2342.94,233.2,43.87,0.0,2620.01,2620.01,0.0
+classified,4,"Kaiser Medical Plan 1, Dental Premier Plan 6, VSP Choice Plus Vision",EE Only,755.79,48.21,14.15,0.0,818.15,818.15,0.0
+classified,4,"Kaiser Medical Plan 1, Dental Premier Plan 6, VSP Choice Plus Vision",EE + Sp/Partner,1662.73,95.42,31.14,0.0,1789.29,1789.29,0.0
+classified,4,"Kaiser Medical Plan 1, Dental Premier Plan 6, VSP Choice Plus Vision",EE + Child(ren),1435.99,96.86,26.9,0.0,1559.75,1559.75,0.0
+classified,4,"Kaiser Medical Plan 1, Dental Premier Plan 6, VSP Choice Plus Vision",Full Family,2342.94,147.98,43.87,0.0,2534.79,2534.79,0.0
+classified,4,"Kaiser Medical Plan 1, Willamette Dental, VSP Choice Plus Vision",EE Only,755.79,49.79,14.15,0.0,819.73,819.73,0.0
+classified,4,"Kaiser Medical Plan 1, Willamette Dental, VSP Choice Plus Vision",EE + Sp/Partner,1662.73,99.63,31.14,0.0,1793.5,1793.5,0.0
+classified,4,"Kaiser Medical Plan 1, Willamette Dental, VSP Choice Plus Vision",EE + Child(ren),1435.99,106.11,26.9,0.0,1569.0,1569.0,0.0
+classified,4,"Kaiser Medical Plan 1, Willamette Dental, VSP Choice Plus Vision",Full Family,2342.94,159.14,43.87,0.0,2545.95,2545.95,0.0
+faculty,1,"Moda Medical Plan 1, Dental Premier Plan 1, Opal Vision",EE Only,850.58,71.48,21.83,14.55,958.44,943.89,14.55
+faculty,1,"Moda Medical Plan 1, Dental Premier Plan 1, Opal Vision",EE + Sp/Partner,1871.25,141.62,47.99,14.55,2075.41,1957.82,117.59
+faculty,1,"Moda Medical Plan 1, Dental Premier Plan 1, Opal Vision",EE + Child(ren),1616.13,157.47,41.4,14.55,1829.55,1724.25,105.3
+faculty,1,"Moda Medical Plan 1, Dental Premier Plan 1, Opal Vision",Full Family,2636.85,233.2,67.6,14.55,2952.2,2643.89,308.32
+faculty,1,"Moda Medical Plan 1, Dental Premier Plan 5, Opal Vision",EE Only,850.58,63.14,21.83,14.55,950.1,935.55,14.55
+faculty,1,"Moda Medical Plan 1, Dental Premier Plan 5, Opal Vision",EE + Sp/Partner,1871.25,125.06,47.99,14.55,2058.85,1957.82,101.03
+faculty,1,"Moda Medical Plan 1, Dental Premier Plan 5, Opal Vision",EE + Child(ren),1616.13,139.08,41.4,14.55,1811.16,1724.25,86.91
+faculty,1,"Moda Medical Plan 1, Dental Premier Plan 5, Opal Vision",Full Family,2636.85,205.97,67.6,14.55,2924.97,2643.89,281.09
+faculty,1,"Moda Medical Plan 1, Dental Premier Plan 6, Opal Vision",EE Only,850.58,48.21,21.83,14.55,935.17,920.62,14.55
+faculty,1,"Moda Medical Plan 1, Dental Premier Plan 6, Opal Vision",EE + Sp/Partner,1871.25,95.42,47.99,14.55,2029.21,1957.82,71.39
+faculty,1,"Moda Medical Plan 1, Dental Premier Plan 6, Opal Vision",EE + Child(ren),1616.13,96.86,41.4,14.55,1768.94,1724.25,44.69
+faculty,1,"Moda Medical Plan 1, Dental Premier Plan 6, Opal Vision",Full Family,2636.85,147.98,67.6,14.55,2866.98,2643.89,223.1
+faculty,1,"Moda Medical Plan 1, Willamette Dental, Opal Vision",EE Only,850.58,49.79,21.83,14.55,936.75,922.2,14.55
+faculty,1,"Moda Medical Plan 1, Willamette Dental, Opal Vision",EE + Sp/Partner,1871.25,99.63,47.99,14.55,2033.42,1957.82,75.6
+faculty,1,"Moda Medical Plan 1, Willamette Dental, Opal Vision",EE + Child(ren),1616.13,106.11,41.4,14.55,1778.19,1724.25,53.94
+faculty,1,"Moda Medical Plan 1, Willamette Dental, Opal Vision",Full Family,2636.85,159.14,67.6,14.55,2878.14,2643.89,234.26
+faculty,2,"Moda Medical Plan 2, Dental Premier Plan 1, Opal Vision",EE Only,789.05,71.48,21.83,14.55,896.91,882.36,14.55
+faculty,2,"Moda Medical Plan 2, Dental Premier Plan 1, Opal Vision",EE + Sp/Partner,1735.89,141.62,47.99,14.55,1940.05,1925.5,14.55
+faculty,2,"Moda Medical Plan 2, Dental Premier Plan 1, Opal Vision",EE + Child(ren),1499.21,157.47,41.4,14.55,1712.63,1698.08,14.55
+faculty,2,"Moda Medical Plan 2, Dental Premier Plan 1, Opal Vision",Full Family,2446.07,233.2,67.6,14.55,2761.42,2643.89,117.54
+faculty,2,"Moda Medical Plan 2, Dental Premier Plan 5, Opal Vision",EE Only,789.05,63.14,21.83,14.55,888.57,874.02,14.55
+faculty,2,"Moda Medical Plan 2, Dental Premier Plan 5, Opal Vision",EE + Sp/Partner,1735.89,125.06,47.99,14.55,1923.49,1908.94,14.55
+faculty,2,"Moda Medical Plan 2, Dental Premier Plan 5, Opal Vision",EE + Child(ren),1499.21,139.08,41.4,14.55,1694.24,1679.69,14.55
+faculty,2,"Moda Medical Plan 2, Dental Premier Plan 5, Opal Vision",Full Family,2446.07,205.97,67.6,14.55,2734.19,2643.89,90.31
+faculty,2,"Moda Medical Plan 2, Dental Premier Plan 6, Opal Vision",EE Only,789.05,48.21,21.83,14.55,873.64,859.09,14.55
+faculty,2,"Moda Medical Plan 2, Dental Premier Plan 6, Opal Vision",EE + Sp/Partner,1735.89,95.42,47.99,14.55,1893.85,1879.3,14.55
+faculty,2,"Moda Medical Plan 2, Dental Premier Plan 6, Opal Vision",EE + Child(ren),1499.21,96.86,41.4,14.55,1652.02,1637.47,14.55
+faculty,2,"Moda Medical Plan 2, Dental Premier Plan 6, Opal Vision",Full Family,2446.07,147.98,67.6,14.55,2676.2,2643.89,32.32
+faculty,2,"Moda Medical Plan 2, Willamette Dental, Opal Vision",EE Only,789.05,49.79,21.83,14.55,875.22,860.67,14.55
+faculty,2,"Moda Medical Plan 2, Willamette Dental, Opal Vision",EE + Sp/Partner,1735.89,99.63,47.99,14.55,1898.06,1883.51,14.55
+faculty,2,"Moda Medical Plan 2, Willamette Dental, Opal Vision",EE + Child(ren),1499.21,106.11,41.4,14.55,1661.27,1646.72,14.55
+faculty,2,"Moda Medical Plan 2, Willamette Dental, Opal Vision",Full Family,2446.07,159.14,67.6,14.55,2687.36,2643.89,43.48
+faculty,3,"Moda Medical Plan 3, Dental Premier Plan 1, Opal Vision",EE Only,740.25,71.48,21.83,14.55,848.11,833.56,14.55
+faculty,3,"Moda Medical Plan 3, Dental Premier Plan 1, Opal Vision",EE + Sp/Partner,1628.57,141.62,47.99,14.55,1832.73,1818.18,14.55
+faculty,3,"Moda Medical Plan 3, Dental Premier Plan 1, Opal Vision",EE + Child(ren),1406.52,157.47,41.4,14.55,1619.94,1605.39,14.55
+faculty,3,"Moda Medical Plan 3, Dental Premier Plan 1, Opal Vision",Full Family,2294.85,233.2,67.6,14.55,2610.2,2595.65,14.55
+faculty,3,"Moda Medical Plan 3, Dental Premier Plan 5, Opal Vision",EE Only,740.25,63.14,21.83,14.55,839.77,825.22,14.55
+faculty,3,"Moda Medical Plan 3, Dental Premier Plan 5, Opal Vision",EE + Sp/Partner,1628.57,125.06,47.99,14.55,1816.17,1801.62,14.55
+faculty,3,"Moda Medical Plan 3, Dental Premier Plan 5, Opal Vision",EE + Child(ren),1406.52,139.08,41.4,14.55,1601.55,1587.0,14.55
+faculty,3,"Moda Medical Plan 3, Dental Premier Plan 5, Opal Vision",Full Family,2294.85,205.97,67.6,14.55,2582.97,2568.42,14.55
+faculty,3,"Moda Medical Plan 3, Dental Premier Plan 6, Opal Vision",EE Only,740.25,48.21,21.83,14.55,824.84,810.29,14.55
+faculty,3,"Moda Medical Plan 3, Dental Premier Plan 6, Opal Vision",EE + Sp/Partner,1628.57,95.42,47.99,14.55,1786.53,1771.98,14.55
+faculty,3,"Moda Medical Plan 3, Dental Premier Plan 6, Opal Vision",EE + Child(ren),1406.52,96.86,41.4,14.55,1559.33,1544.78,14.55
+faculty,3,"Moda Medical Plan 3, Dental Premier Plan 6, Opal Vision",Full Family,2294.85,147.98,67.6,14.55,2524.98,2510.43,14.55
+faculty,3,"Moda Medical Plan 3, Willamette Dental, Opal Vision",EE Only,740.25,49.79,21.83,14.55,826.42,811.87,14.55
+faculty,3,"Moda Medical Plan 3, Willamette Dental, Opal Vision",EE + Sp/Partner,1628.57,99.63,47.99,14.55,1790.74,1776.19,14.55
+faculty,3,"Moda Medical Plan 3, Willamette Dental, Opal Vision",EE + Child(ren),1406.52,106.11,41.4,14.55,1568.58,1554.03,14.55
+faculty,3,"Moda Medical Plan 3, Willamette Dental, Opal Vision",Full Family,2294.85,159.14,67.6,14.55,2536.14,2521.59,14.55
+faculty,4,"Moda Medical Plan 4, Dental Premier Plan 1, Opal Vision",EE Only,698.98,71.48,21.83,14.55,806.84,792.29,14.55
+faculty,4,"Moda Medical Plan 4, Dental Premier Plan 1, Opal Vision",EE + Sp/Partner,1537.75,141.62,47.99,14.55,1741.91,1727.36,14.55
+faculty,4,"Moda Medical Plan 4, Dental Premier Plan 1, Opal Vision",EE + Child(ren),1328.07,157.47,41.4,14.55,1541.49,1526.94,14.55
+faculty,4,"Moda Medical Plan 4, Dental Premier Plan 1, Opal Vision",Full Family,2166.88,233.2,67.6,14.55,2482.23,2467.68,14.55
+faculty,4,"Moda Medical Plan 4, Dental Premier Plan 5, Opal Vision",EE Only,698.98,63.14,21.83,14.55,798.5,783.95,14.55
+faculty,4,"Moda Medical Plan 4, Dental Premier Plan 5, Opal Vision",EE + Sp/Partner,1537.75,125.06,47.99,14.55,1725.35,1710.8,14.55
+faculty,4,"Moda Medical Plan 4, Dental Premier Plan 5, Opal Vision",EE + Child(ren),1328.07,139.08,41.4,14.55,1523.1,1508.55,14.55
+faculty,4,"Moda Medical Plan 4, Dental Premier Plan 5, Opal Vision",Full Family,2166.88,205.97,67.6,14.55,2455.0,2440.45,14.55
+faculty,4,"Moda Medical Plan 4, Dental Premier Plan 6, Opal Vision",EE Only,698.98,48.21,21.83,14.55,783.57,769.02,14.55
+faculty,4,"Moda Medical Plan 4, Dental Premier Plan 6, Opal Vision",EE + Sp/Partner,1537.75,95.42,47.99,14.55,1695.71,1681.16,14.55
+faculty,4,"Moda Medical Plan 4, Dental Premier Plan 6, Opal Vision",EE + Child(ren),1328.07,96.86,41.4,14.55,1480.88,1466.33,14.55
+faculty,4,"Moda Medical Plan 4, Dental Premier Plan 6, Opal Vision",Full Family,2166.88,147.98,67.6,14.55,2397.01,2382.46,14.55
+faculty,4,"Moda Medical Plan 4, Willamette Dental, Opal Vision",EE Only,698.98,49.79,21.83,14.55,785.15,770.6,14.55
+faculty,4,"Moda Medical Plan 4, Willamette Dental, Opal Vision",EE + Sp/Partner,1537.75,99.63,47.99,14.55,1699.92,1685.37,14.55
+faculty,4,"Moda Medical Plan 4, Willamette Dental, Opal Vision",EE + Child(ren),1328.07,106.11,41.4,14.55,1490.13,1475.58,14.55
+faculty,4,"Moda Medical Plan 4, Willamette Dental, Opal Vision",Full Family,2166.88,159.14,67.6,14.55,2408.17,2393.62,14.55
+faculty,5,"Moda Medical Plan 5, Dental Premier Plan 1, Opal Vision",EE Only,645.68,71.48,21.83,14.55,753.54,738.99,14.55
+faculty,5,"Moda Medical Plan 5, Dental Premier Plan 1, Opal Vision",EE + Sp/Partner,1420.51,141.62,47.99,14.55,1624.67,1610.12,14.55
+faculty,5,"Moda Medical Plan 5, Dental Premier Plan 1, Opal Vision",EE + Child(ren),1226.82,157.47,41.4,14.55,1440.24,1425.69,14.55
+faculty,5,"Moda Medical Plan 5, Dental Premier Plan 1, Opal Vision",Full Family,2001.67,233.2,67.6,14.55,2317.02,2302.47,14.55
+faculty,5,"Moda Medical Plan 5, Dental Premier Plan 5, Opal Vision",EE Only,645.68,63.14,21.83,14.55,745.2,730.65,14.55
+faculty,5,"Moda Medical Plan 5, Dental Premier Plan 5, Opal Vision",EE + Sp/Partner,1420.51,125.06,47.99,14.55,1608.11,1593.56,14.55
+faculty,5,"Moda Medical Plan 5, Dental Premier Plan 5, Opal Vision",EE + Child(ren),1226.82,139.08,41.4,14.55,1421.85,1407.3,14.55
+faculty,5,"Moda Medical Plan 5, Dental Premier Plan 5, Opal Vision",Full Family,2001.67,205.97,67.6,14.55,2289.79,2275.24,14.55
+faculty,5,"Moda Medical Plan 5, Dental Premier Plan 6, Opal Vision",EE Only,645.68,48.21,21.83,14.55,730.27,715.72,14.55
+faculty,5,"Moda Medical Plan 5, Dental Premier Plan 6, Opal Vision",EE + Sp/Partner,1420.51,95.42,47.99,14.55,1578.47,1563.92,14.55
+faculty,5,"Moda Medical Plan 5, Dental Premier Plan 6, Opal Vision",EE + Child(ren),1226.82,96.86,41.4,14.55,1379.63,1365.08,14.55
+faculty,5,"Moda Medical Plan 5, Dental Premier Plan 6, Opal Vision",Full Family,2001.67,147.98,67.6,14.55,2231.8,2217.25,14.55
+faculty,5,"Moda Medical Plan 5, Willamette Dental, Opal Vision",EE Only,645.68,49.79,21.83,14.55,731.85,717.3,14.55
+faculty,5,"Moda Medical Plan 5, Willamette Dental, Opal Vision",EE + Sp/Partner,1420.51,99.63,47.99,14.55,1582.68,1568.13,14.55
+faculty,5,"Moda Medical Plan 5, Willamette Dental, Opal Vision",EE + Child(ren),1226.82,106.11,41.4,14.55,1388.88,1374.33,14.55
+faculty,5,"Moda Medical Plan 5, Willamette Dental, Opal Vision",Full Family,2001.67,159.14,67.6,14.55,2242.96,2228.41,14.55
+faculty,6,"Moda Medical Plan 6, Dental Premier Plan 1, Opal Vision",EE Only,658.62,71.48,21.83,14.55,766.48,751.93,14.55
+faculty,6,"Moda Medical Plan 6, Dental Premier Plan 1, Opal Vision",EE + Sp/Partner,1448.96,141.62,47.99,14.55,1653.12,1638.57,14.55
+faculty,6,"Moda Medical Plan 6, Dental Premier Plan 1, Opal Vision",EE + Child(ren),1251.41,157.47,41.4,14.55,1464.83,1450.28,14.55
+faculty,6,"Moda Medical Plan 6, Dental Premier Plan 1, Opal Vision",Full Family,2041.75,233.2,67.6,14.55,2357.1,2342.55,14.55
+faculty,6,"Moda Medical Plan 6, Dental Premier Plan 5, Opal Vision",EE Only,658.62,63.14,21.83,14.55,758.14,743.59,14.55
+faculty,6,"Moda Medical Plan 6, Dental Premier Plan 5, Opal Vision",EE + Sp/Partner,1448.96,125.06,47.99,14.55,1636.56,1622.01,14.55
+faculty,6,"Moda Medical Plan 6, Dental Premier Plan 5, Opal Vision",EE + Child(ren),1251.41,139.08,41.4,14.55,1446.44,1431.89,14.55
+faculty,6,"Moda Medical Plan 6, Dental Premier Plan 5, Opal Vision",Full Family,2041.75,205.97,67.6,14.55,2329.87,2315.32,14.55
+faculty,6,"Moda Medical Plan 6, Dental Premier Plan 6, Opal Vision",EE Only,658.62,48.21,21.83,14.55,743.21,728.66,14.55
+faculty,6,"Moda Medical Plan 6, Dental Premier Plan 6, Opal Vision",EE + Sp/Partner,1448.96,95.42,47.99,14.55,1606.92,1592.37,14.55
+faculty,6,"Moda Medical Plan 6, Dental Premier Plan 6, Opal Vision",EE + Child(ren),1251.41,96.86,41.4,14.55,1404.22,1389.67,14.55
+faculty,6,"Moda Medical Plan 6, Dental Premier Plan 6, Opal Vision",Full Family,2041.75,147.98,67.6,14.55,2271.88,2257.33,14.55
+faculty,6,"Moda Medical Plan 6, Willamette Dental, Opal Vision",EE Only,658.62,49.79,21.83,14.55,744.79,730.24,14.55
+faculty,6,"Moda Medical Plan 6, Willamette Dental, Opal Vision",EE + Sp/Partner,1448.96,99.63,47.99,14.55,1611.13,1596.58,14.55
+faculty,6,"Moda Medical Plan 6, Willamette Dental, Opal Vision",EE + Child(ren),1251.41,106.11,41.4,14.55,1413.47,1398.92,14.55
+faculty,6,"Moda Medical Plan 6, Willamette Dental, Opal Vision",Full Family,2041.75,159.14,67.6,14.55,2283.04,2268.49,14.55
+faculty,7,"Kaiser Medical Plan 1, Dental Premier Plan 1, Opal Vision",EE Only,755.79,71.48,21.83,14.55,863.65,849.1,14.55
+faculty,7,"Kaiser Medical Plan 1, Dental Premier Plan 1, Opal Vision",EE + Sp/Partner,1662.73,141.62,47.99,14.55,1866.89,1852.34,14.55
+faculty,7,"Kaiser Medical Plan 1, Dental Premier Plan 1, Opal Vision",EE + Child(ren),1435.99,157.47,41.4,14.55,1649.41,1634.86,14.55
+faculty,7,"Kaiser Medical Plan 1, Dental Premier Plan 1, Opal Vision",Full Family,2342.94,233.2,67.6,14.55,2658.29,2643.74,14.55
+faculty,7,"Kaiser Medical Plan 1, Dental Premier Plan 5, Opal Vision",EE Only,755.79,63.14,21.83,14.55,855.31,840.76,14.55
+faculty,7,"Kaiser Medical Plan 1, Dental Premier Plan 5, Opal Vision",EE + Sp/Partner,1662.73,125.06,47.99,14.55,1850.33,1835.78,14.55
+faculty,7,"Kaiser Medical Plan 1, Dental Premier Plan 5, Opal Vision",EE + Child(ren),1435.99,139.08,41.4,14.55,1631.02,1616.47,14.55
+faculty,7,"Kaiser Medical Plan 1, Dental Premier Plan 5, Opal Vision",Full Family,2342.94,205.97,67.6,14.55,2631.06,2616.51,14.55
+faculty,7,"Kaiser Medical Plan 1, Dental Premier Plan 6, Opal Vision",EE Only,755.79,48.21,21.83,14.55,840.38,825.83,14.55
+faculty,7,"Kaiser Medical Plan 1, Dental Premier Plan 6, Opal Vision",EE + Sp/Partner,1662.73,95.42,47.99,14.55,1820.69,1806.14,14.55
+faculty,7,"Kaiser Medical Plan 1, Dental Premier Plan 6, Opal Vision",EE + Child(ren),1435.99,96.86,41.4,14.55,1588.8,1574.25,14.55
+faculty,7,"Kaiser Medical Plan 1, Dental Premier Plan 6, Opal Vision",Full Family,2342.94,147.98,67.6,14.55,2573.07,2558.52,14.55
+faculty,7,"Kaiser Medical Plan 1, Willamette Dental, Opal Vision",EE Only,755.79,49.79,21.83,14.55,841.96,827.41,14.55
+faculty,7,"Kaiser Medical Plan 1, Willamette Dental, Opal Vision",EE + Sp/Partner,1662.73,99.63,47.99,14.55,1824.9,1810.35,14.55
+faculty,7,"Kaiser Medical Plan 1, Willamette Dental, Opal Vision",EE + Child(ren),1435.99,106.11,41.4,14.55,1598.05,1583.5,14.55
+faculty,7,"Kaiser Medical Plan 1, Willamette Dental, Opal Vision",Full Family,2342.94,159.14,67.6,14.55,2584.23,2569.68,14.55
+faculty,8,"Kaiser Medical Plan 3, Dental Premier Plan 1, Opal Vision",EE Only,499.51,71.48,21.83,14.55,607.37,592.82,14.55
+faculty,8,"Kaiser Medical Plan 3, Dental Premier Plan 1, Opal Vision",EE + Sp/Partner,1099.58,141.62,47.99,14.55,1303.74,1289.19,14.55
+faculty,8,"Kaiser Medical Plan 3, Dental Premier Plan 1, Opal Vision",EE + Child(ren),948.67,157.47,41.4,14.55,1162.09,1147.54,14.55
+faculty,8,"Kaiser Medical Plan 3, Dental Premier Plan 1, Opal Vision",Full Family,1548.8,233.2,67.6,14.55,1864.15,1849.6,14.55
+faculty,8,"Kaiser Medical Plan 3, Dental Premier Plan 5, Opal Vision",EE Only,499.51,63.14,21.83,14.55,599.03,584.48,14.55
+faculty,8,"Kaiser Medical Plan 3, Dental Premier Plan 5, Opal Vision",EE + Sp/Partner,1099.58,125.06,47.99,14.55,1287.18,1272.63,14.55
+faculty,8,"Kaiser Medical Plan 3, Dental Premier Plan 5, Opal Vision",EE + Child(ren),948.67,139.08,41.4,14.55,1143.7,1129.15,14.55
+faculty,8,"Kaiser Medical Plan 3, Dental Premier Plan 5, Opal Vision",Full Family,1548.8,205.97,67.6,14.55,1836.92,1822.37,14.55
+faculty,8,"Kaiser Medical Plan 3, Dental Premier Plan 6, Opal Vision",EE Only,499.51,48.21,21.83,14.55,584.1,569.55,14.55
+faculty,8,"Kaiser Medical Plan 3, Dental Premier Plan 6, Opal Vision",EE + Sp/Partner,1099.58,95.42,47.99,14.55,1257.54,1242.99,14.55
+faculty,8,"Kaiser Medical Plan 3, Dental Premier Plan 6, Opal Vision",EE + Child(ren),948.67,96.86,41.4,14.55,1101.48,1086.93,14.55
+faculty,8,"Kaiser Medical Plan 3, Dental Premier Plan 6, Opal Vision",Full Family,1548.8,147.98,67.6,14.55,1778.93,1764.38,14.55
+faculty,8,"Kaiser Medical Plan 3, Willamette Dental, Opal Vision",EE Only,499.51,49.79,21.83,14.55,585.68,571.13,14.55
+faculty,8,"Kaiser Medical Plan 3, Willamette Dental, Opal Vision",EE + Sp/Partner,1099.58,99.63,47.99,14.55,1261.75,1247.2,14.55
+faculty,8,"Kaiser Medical Plan 3, Willamette Dental, Opal Vision",EE + Child(ren),948.67,106.11,41.4,14.55,1110.73,1096.18,14.55
+faculty,8,"Kaiser Medical Plan 3, Willamette Dental, Opal Vision",Full Family,1548.8,159.14,67.6,14.55,1790.09,1775.54,14.55
+ptfaculty,1,"Moda Medical Plan 1, Dental Premier Plan 1, Opal Vision",EE Only,850.58,71.48,21.83,0.0,943.89,943.89,0.0
+ptfaculty,1,"Moda Medical Plan 1, Dental Premier Plan 1, Opal Vision",EE + Sp/Partner,1871.25,141.62,47.99,0.0,2060.86,1777.69,283.17
+ptfaculty,1,"Moda Medical Plan 1, Dental Premier Plan 1, Opal Vision",EE + Child(ren),1616.13,157.47,41.4,0.0,1815.0,1535.32,279.68
+ptfaculty,1,"Moda Medical Plan 1, Dental Premier Plan 1, Opal Vision",Full Family,2636.85,233.2,67.6,0.0,2937.65,2373.17,564.49
+ptfaculty,1,"Moda Medical Plan 1, Dental Premier Plan 5, Opal Vision",EE Only,850.58,63.14,21.83,0.0,935.55,935.55,0.0
+ptfaculty,1,"Moda Medical Plan 1, Dental Premier Plan 5, Opal Vision",EE + Sp/Partner,1871.25,125.06,47.99,0.0,2044.3,1777.69,266.61
+ptfaculty,1,"Moda Medical Plan 1, Dental Premier Plan 5, Opal Vision",EE + Child(ren),1616.13,139.08,41.4,0.0,1796.61,1535.32,261.29
+ptfaculty,1,"Moda Medical Plan 1, Dental Premier Plan 5, Opal Vision",Full Family,2636.85,205.97,67.6,0.0,2910.42,2373.17,537.26
+ptfaculty,1,"Moda Medical Plan 1, Dental Premier Plan 6, Opal Vision",EE Only,850.58,48.21,21.83,0.0,920.62,920.62,0.0
+ptfaculty,1,"Moda Medical Plan 1, Dental Premier Plan 6, Opal Vision",EE + Sp/Partner,1871.25,95.42,47.99,0.0,2014.66,1777.69,236.97
+ptfaculty,1,"Moda Medical Plan 1, Dental Premier Plan 6, Opal Vision",EE + Child(ren),1616.13,96.86,41.4,0.0,1754.39,1535.32,219.07
+ptfaculty,1,"Moda Medical Plan 1, Dental Premier Plan 6, Opal Vision",Full Family,2636.85,147.98,67.6,0.0,2852.43,2373.17,479.27
+ptfaculty,1,"Moda Medical Plan 1, Willamette Dental, Opal Vision",EE Only,850.58,49.79,21.83,0.0,922.2,922.2,0.0
+ptfaculty,1,"Moda Medical Plan 1, Willamette Dental, Opal Vision",EE + Sp/Partner,1871.25,99.63,47.99,0.0,2018.87,1777.69,241.18
+ptfaculty,1,"Moda Medical Plan 1, Willamette Dental, Opal Vision",EE + Child(ren),1616.13,106.11,41.4,0.0,1763.64,1535.32,228.32
+ptfaculty,1,"Moda Medical Plan 1, Willamette Dental, Opal Vision",Full Family,2636.85,159.14,67.6,0.0,2863.59,2373.17,490.43
+ptfaculty,2,"Moda Medical Plan 2, Dental Premier Plan 1, Opal Vision",EE Only,789.05,71.48,21.83,0.0,882.36,882.36,0.0
+ptfaculty,2,"Moda Medical Plan 2, Dental Premier Plan 1, Opal Vision",EE + Sp/Partner,1735.89,141.62,47.99,0.0,1925.5,1777.69,147.81
+ptfaculty,2,"Moda Medical Plan 2, Dental Premier Plan 1, Opal Vision",EE + Child(ren),1499.21,157.47,41.4,0.0,1698.08,1535.32,162.76
+ptfaculty,2,"Moda Medical Plan 2, Dental Premier Plan 1, Opal Vision",Full Family,2446.07,233.2,67.6,0.0,2746.87,2373.17,373.71
+ptfaculty,2,"Moda Medical Plan 2, Dental Premier Plan 5, Opal Vision",EE Only,789.05,63.14,21.83,0.0,874.02,874.02,0.0
+ptfaculty,2,"Moda Medical Plan 2, Dental Premier Plan 5, Opal Vision",EE + Sp/Partner,1735.89,125.06,47.99,0.0,1908.94,1777.69,131.25
+ptfaculty,2,"Moda Medical Plan 2, Dental Premier Plan 5, Opal Vision",EE + Child(ren),1499.21,139.08,41.4,0.0,1679.69,1535.32,144.37
+ptfaculty,2,"Moda Medical Plan 2, Dental Premier Plan 5, Opal Vision",Full Family,2446.07,205.97,67.6,0.0,2719.64,2373.17,346.48
+ptfaculty,2,"Moda Medical Plan 2, Dental Premier Plan 6, Opal Vision",EE Only,789.05,48.21,21.83,0.0,859.09,859.09,0.0
+ptfaculty,2,"Moda Medical Plan 2, Dental Premier Plan 6, Opal Vision",EE + Sp/Partner,1735.89,95.42,47.99,0.0,1879.3,1777.69,101.61
+ptfaculty,2,"Moda Medical Plan 2, Dental Premier Plan 6, Opal Vision",EE + Child(ren),1499.21,96.86,41.4,0.0,1637.47,1535.32,102.15
+ptfaculty,2,"Moda Medical Plan 2, Dental Premier Plan 6, Opal Vision",Full Family,2446.07,147.98,67.6,0.0,2661.65,2373.17,288.49
+ptfaculty,2,"Moda Medical Plan 2, Willamette Dental, Opal Vision",EE Only,789.05,49.79,21.83,0.0,860.67,860.67,0.0
+ptfaculty,2,"Moda Medical Plan 2, Willamette Dental, Opal Vision",EE + Sp/Partner,1735.89,99.63,47.99,0.0,1883.51,1777.69,105.82
+ptfaculty,2,"Moda Medical Plan 2, Willamette Dental, Opal Vision",EE + Child(ren),1499.21,106.11,41.4,0.0,1646.72,1535.32,111.4
+ptfaculty,2,"Moda Medical Plan 2, Willamette Dental, Opal Vision",Full Family,2446.07,159.14,67.6,0.0,2672.81,2373.17,299.65
+ptfaculty,3,"Moda Medical Plan 3, Dental Premier Plan 1, Opal Vision",EE Only,740.25,71.48,21.83,0.0,833.56,833.56,0.0
+ptfaculty,3,"Moda Medical Plan 3, Dental Premier Plan 1, Opal Vision",EE + Sp/Partner,1628.57,141.62,47.99,0.0,1818.18,1777.69,40.49
+ptfaculty,3,"Moda Medical Plan 3, Dental Premier Plan 1, Opal Vision",EE + Child(ren),1406.52,157.47,41.4,0.0,1605.39,1535.32,70.07
+ptfaculty,3,"Moda Medical Plan 3, Dental Premier Plan 1, Opal Vision",Full Family,2294.85,233.2,67.6,0.0,2595.65,2373.17,222.49
+ptfaculty,3,"Moda Medical Plan 3, Dental Premier Plan 5, Opal Vision",EE Only,740.25,63.14,21.83,0.0,825.22,825.22,0.0
+ptfaculty,3,"Moda Medical Plan 3, Dental Premier Plan 5, Opal Vision",EE + Sp/Partner,1628.57,125.06,47.99,0.0,1801.62,1777.69,23.93
+ptfaculty,3,"Moda Medical Plan 3, Dental Premier Plan 5, Opal Vision",EE + Child(ren),1406.52,139.08,41.4,0.0,1587.0,1535.32,51.68
+ptfaculty,3,"Moda Medical Plan 3, Dental Premier Plan 5, Opal Vision",Full Family,2294.85,205.97,67.6,0.0,2568.42,2373.17,195.26
+ptfaculty,3,"Moda Medical Plan 3, Dental Premier Plan 6, Opal Vision",EE Only,740.25,48.21,21.83,0.0,810.29,810.29,0.0
+ptfaculty,3,"Moda Medical Plan 3, Dental Premier Plan 6, Opal Vision",EE + Sp/Partner,1628.57,95.42,47.99,0.0,1771.98,1771.98,0.0
+ptfaculty,3,"Moda Medical Plan 3, Dental Premier Plan 6, Opal Vision",EE + Child(ren),1406.52,96.86,41.4,0.0,1544.78,1535.32,9.46
+ptfaculty,3,"Moda Medical Plan 3, Dental Premier Plan 6, Opal Vision",Full Family,2294.85,147.98,67.6,0.0,2510.43,2373.17,137.27
+ptfaculty,3,"Moda Medical Plan 3, Willamette Dental, Opal Vision",EE Only,740.25,49.79,21.83,0.0,811.87,811.87,0.0
+ptfaculty,3,"Moda Medical Plan 3, Willamette Dental, Opal Vision",EE + Sp/Partner,1628.57,99.63,47.99,0.0,1776.19,1776.19,0.0
+ptfaculty,3,"Moda Medical Plan 3, Willamette Dental, Opal Vision",EE + Child(ren),1406.52,106.11,41.4,0.0,1554.03,1535.32,18.71
+ptfaculty,3,"Moda Medical Plan 3, Willamette Dental, Opal Vision",Full Family,2294.85,159.14,67.6,0.0,2521.59,2373.17,148.43
+ptfaculty,4,"Moda Medical Plan 4, Dental Premier Plan 1, Opal Vision",EE Only,698.98,71.48,21.83,0.0,792.29,792.29,0.0
+ptfaculty,4,"Moda Medical Plan 4, Dental Premier Plan 1, Opal Vision",EE + Sp/Partner,1537.75,141.62,47.99,0.0,1727.36,1727.36,0.0
+ptfaculty,4,"Moda Medical Plan 4, Dental Premier Plan 1, Opal Vision",EE + Child(ren),1328.07,157.47,41.4,0.0,1526.94,1526.94,0.0
+ptfaculty,4,"Moda Medical Plan 4, Dental Premier Plan 1, Opal Vision",Full Family,2166.88,233.2,67.6,0.0,2467.68,2373.17,94.51
+ptfaculty,4,"Moda Medical Plan 4, Dental Premier Plan 5, Opal Vision",EE Only,698.98,63.14,21.83,0.0,783.95,783.95,0.0
+ptfaculty,4,"Moda Medical Plan 4, Dental Premier Plan 5, Opal Vision",EE + Sp/Partner,1537.75,125.06,47.99,0.0,1710.8,1710.8,0.0
+ptfaculty,4,"Moda Medical Plan 4, Dental Premier Plan 5, Opal Vision",EE + Child(ren),1328.07,139.08,41.4,0.0,1508.55,1508.55,0.0
+ptfaculty,4,"Moda Medical Plan 4, Dental Premier Plan 5, Opal Vision",Full Family,2166.88,205.97,67.6,0.0,2440.45,2373.17,67.28
+ptfaculty,4,"Moda Medical Plan 4, Dental Premier Plan 6, Opal Vision",EE Only,698.98,48.21,21.83,0.0,769.02,769.02,0.0
+ptfaculty,4,"Moda Medical Plan 4, Dental Premier Plan 6, Opal Vision",EE + Sp/Partner,1537.75,95.42,47.99,0.0,1681.16,1681.16,0.0
+ptfaculty,4,"Moda Medical Plan 4, Dental Premier Plan 6, Opal Vision",EE + Child(ren),1328.07,96.86,41.4,0.0,1466.33,1466.33,0.0
+ptfaculty,4,"Moda Medical Plan 4, Dental Premier Plan 6, Opal Vision",Full Family,2166.88,147.98,67.6,0.0,2382.46,2373.17,9.3
+ptfaculty,4,"Moda Medical Plan 4, Willamette Dental, Opal Vision",EE Only,698.98,49.79,21.83,0.0,770.6,770.6,0.0
+ptfaculty,4,"Moda Medical Plan 4, Willamette Dental, Opal Vision",EE + Sp/Partner,1537.75,99.63,47.99,0.0,1685.37,1685.37,0.0
+ptfaculty,4,"Moda Medical Plan 4, Willamette Dental, Opal Vision",EE + Child(ren),1328.07,106.11,41.4,0.0,1475.58,1475.58,0.0
+ptfaculty,4,"Moda Medical Plan 4, Willamette Dental, Opal Vision",Full Family,2166.88,159.14,67.6,0.0,2393.62,2373.17,20.45
+ptfaculty,5,"Moda Medical Plan 5, Dental Premier Plan 1, Opal Vision",EE Only,645.68,71.48,21.83,0.0,738.99,738.99,0.0
+ptfaculty,5,"Moda Medical Plan 5, Dental Premier Plan 1, Opal Vision",EE + Sp/Partner,1420.51,141.62,47.99,0.0,1610.12,1610.12,0.0
+ptfaculty,5,"Moda Medical Plan 5, Dental Premier Plan 1, Opal Vision",EE + Child(ren),1226.82,157.47,41.4,0.0,1425.69,1425.69,0.0
+ptfaculty,5,"Moda Medical Plan 5, Dental Premier Plan 1, Opal Vision",Full Family,2001.67,233.2,67.6,0.0,2302.47,2302.47,0.0
+ptfaculty,5,"Moda Medical Plan 5, Dental Premier Plan 5, Opal Vision",EE Only,645.68,63.14,21.83,0.0,730.65,730.65,0.0
+ptfaculty,5,"Moda Medical Plan 5, Dental Premier Plan 5, Opal Vision",EE + Sp/Partner,1420.51,125.06,47.99,0.0,1593.56,1593.56,0.0
+ptfaculty,5,"Moda Medical Plan 5, Dental Premier Plan 5, Opal Vision",EE + Child(ren),1226.82,139.08,41.4,0.0,1407.3,1407.3,0.0
+ptfaculty,5,"Moda Medical Plan 5, Dental Premier Plan 5, Opal Vision",Full Family,2001.67,205.97,67.6,0.0,2275.24,2275.24,0.0
+ptfaculty,5,"Moda Medical Plan 5, Dental Premier Plan 6, Opal Vision",EE Only,645.68,48.21,21.83,0.0,715.72,715.72,0.0
+ptfaculty,5,"Moda Medical Plan 5, Dental Premier Plan 6, Opal Vision",EE + Sp/Partner,1420.51,95.42,47.99,0.0,1563.92,1563.92,0.0
+ptfaculty,5,"Moda Medical Plan 5, Dental Premier Plan 6, Opal Vision",EE + Child(ren),1226.82,96.86,41.4,0.0,1365.08,1365.08,0.0
+ptfaculty,5,"Moda Medical Plan 5, Dental Premier Plan 6, Opal Vision",Full Family,2001.67,147.98,67.6,0.0,2217.25,2217.25,0.0
+ptfaculty,5,"Moda Medical Plan 5, Willamette Dental, Opal Vision",EE Only,645.68,49.79,21.83,0.0,717.3,717.3,0.0
+ptfaculty,5,"Moda Medical Plan 5, Willamette Dental, Opal Vision",EE + Sp/Partner,1420.51,99.63,47.99,0.0,1568.13,1568.13,0.0
+ptfaculty,5,"Moda Medical Plan 5, Willamette Dental, Opal Vision",EE + Child(ren),1226.82,106.11,41.4,0.0,1374.33,1374.33,0.0
+ptfaculty,5,"Moda Medical Plan 5, Willamette Dental, Opal Vision",Full Family,2001.67,159.14,67.6,0.0,2228.41,2228.41,0.0
+ptfaculty,6,"Moda Medical Plan 6, Dental Premier Plan 1, Opal Vision",EE Only,658.62,71.48,21.83,0.0,751.93,751.93,0.0
+ptfaculty,6,"Moda Medical Plan 6, Dental Premier Plan 1, Opal Vision",EE + Sp/Partner,1448.96,141.62,47.99,0.0,1638.57,1638.57,0.0
+ptfaculty,6,"Moda Medical Plan 6, Dental Premier Plan 1, Opal Vision",EE + Child(ren),1251.41,157.47,41.4,0.0,1450.28,1450.28,0.0
+ptfaculty,6,"Moda Medical Plan 6, Dental Premier Plan 1, Opal Vision",Full Family,2041.75,233.2,67.6,0.0,2342.55,2342.55,0.0
+ptfaculty,6,"Moda Medical Plan 6, Dental Premier Plan 5, Opal Vision",EE Only,658.62,63.14,21.83,0.0,743.59,743.59,0.0
+ptfaculty,6,"Moda Medical Plan 6, Dental Premier Plan 5, Opal Vision",EE + Sp/Partner,1448.96,125.06,47.99,0.0,1622.01,1622.01,0.0
+ptfaculty,6,"Moda Medical Plan 6, Dental Premier Plan 5, Opal Vision",EE + Child(ren),1251.41,139.08,41.4,0.0,1431.89,1431.89,0.0
+ptfaculty,6,"Moda Medical Plan 6, Dental Premier Plan 5, Opal Vision",Full Family,2041.75,205.97,67.6,0.0,2315.32,2315.32,0.0
+ptfaculty,6,"Moda Medical Plan 6, Dental Premier Plan 6, Opal Vision",EE Only,658.62,48.21,21.83,0.0,728.66,728.66,0.0
+ptfaculty,6,"Moda Medical Plan 6, Dental Premier Plan 6, Opal Vision",EE + Sp/Partner,1448.96,95.42,47.99,0.0,1592.37,1592.37,0.0
+ptfaculty,6,"Moda Medical Plan 6, Dental Premier Plan 6, Opal Vision",EE + Child(ren),1251.41,96.86,41.4,0.0,1389.67,1389.67,0.0
+ptfaculty,6,"Moda Medical Plan 6, Dental Premier Plan 6, Opal Vision",Full Family,2041.75,147.98,67.6,0.0,2257.33,2257.33,0.0
+ptfaculty,6,"Moda Medical Plan 6, Willamette Dental, Opal Vision",EE Only,658.62,49.79,21.83,0.0,730.24,730.24,0.0
+ptfaculty,6,"Moda Medical Plan 6, Willamette Dental, Opal Vision",EE + Sp/Partner,1448.96,99.63,47.99,0.0,1596.58,1596.58,0.0
+ptfaculty,6,"Moda Medical Plan 6, Willamette Dental, Opal Vision",EE + Child(ren),1251.41,106.11,41.4,0.0,1398.92,1398.92,0.0
+ptfaculty,6,"Moda Medical Plan 6, Willamette Dental, Opal Vision",Full Family,2041.75,159.14,67.6,0.0,2268.49,2268.49,0.0
+ptfaculty,7,"Kaiser Medical Plan 1, Dental Premier Plan 1, Opal Vision",EE Only,755.79,71.48,21.83,0.0,849.1,849.1,0.0
+ptfaculty,7,"Kaiser Medical Plan 1, Dental Premier Plan 1, Opal Vision",EE + Sp/Partner,1662.73,141.62,47.99,0.0,1852.34,1777.69,74.65
+ptfaculty,7,"Kaiser Medical Plan 1, Dental Premier Plan 1, Opal Vision",EE + Child(ren),1435.99,157.47,41.4,0.0,1634.86,1535.32,99.54
+ptfaculty,7,"Kaiser Medical Plan 1, Dental Premier Plan 1, Opal Vision",Full Family,2342.94,233.2,67.6,0.0,2643.74,2373.17,270.58
+ptfaculty,7,"Kaiser Medical Plan 1, Dental Premier Plan 5, Opal Vision",EE Only,755.79,63.14,21.83,0.0,840.76,840.76,0.0
+ptfaculty,7,"Kaiser Medical Plan 1, Dental Premier Plan 5, Opal Vision",EE + Sp/Partner,1662.73,125.06,47.99,0.0,1835.78,1777.69,58.09
+ptfaculty,7,"Kaiser Medical Plan 1, Dental Premier Plan 5, Opal Vision",EE + Child(ren),1435.99,139.08,41.4,0.0,1616.47,1535.32,81.15
+ptfaculty,7,"Kaiser Medical Plan 1, Dental Premier Plan 5, Opal Vision",Full Family,2342.94,205.97,67.6,0.0,2616.51,2373.17,243.35
+ptfaculty,7,"Kaiser Medical Plan 1, Dental Premier Plan 6, Opal Vision",EE Only,755.79,48.21,21.83,0.0,825.83,825.83,0.0
+ptfaculty,7,"Kaiser Medical Plan 1, Dental Premier Plan 6, Opal Vision",EE + Sp/Partner,1662.73,95.42,47.99,0.0,1806.14,1777.69,28.45
+ptfaculty,7,"Kaiser Medical Plan 1, Dental Premier Plan 6, Opal Vision",EE + Child(ren),1435.99,96.86,41.4,0.0,1574.25,1535.32,38.93
+ptfaculty,7,"Kaiser Medical Plan 1, Dental Premier Plan 6, Opal Vision",Full Family,2342.94,147.98,67.6,0.0,2558.52,2373.17,185.36
+ptfaculty,7,"Kaiser Medical Plan 1, Willamette Dental, Opal Vision",EE Only,755.79,49.79,21.83,0.0,827.41,827.41,0.0
+ptfaculty,7,"Kaiser Medical Plan 1, Willamette Dental, Opal Vision",EE + Sp/Partner,1662.73,99.63,47.99,0.0,1810.35,1777.69,32.66
+ptfaculty,7,"Kaiser Medical Plan 1, Willamette Dental, Opal Vision",EE + Child(ren),1435.99,106.11,41.4,0.0,1583.5,1535.32,48.18
+ptfaculty,7,"Kaiser Medical Plan 1, Willamette Dental, Opal Vision",Full Family,2342.94,159.14,67.6,0.0,2569.68,2373.17,196.52
+ptfaculty,8,"Kaiser Medical Plan 3, Dental Premier Plan 1, Opal Vision",EE Only,499.51,71.48,21.83,0.0,592.82,592.82,0.0
+ptfaculty,8,"Kaiser Medical Plan 3, Dental Premier Plan 1, Opal Vision",EE + Sp/Partner,1099.58,141.62,47.99,0.0,1289.19,1289.19,0.0
+ptfaculty,8,"Kaiser Medical Plan 3, Dental Premier Plan 1, Opal Vision",EE + Child(ren),948.67,157.47,41.4,0.0,1147.54,1147.54,0.0
+ptfaculty,8,"Kaiser Medical Plan 3, Dental Premier Plan 1, Opal Vision",Full Family,1548.8,233.2,67.6,0.0,1849.6,1849.6,0.0
+ptfaculty,8,"Kaiser Medical Plan 3, Dental Premier Plan 5, Opal Vision",EE Only,499.51,63.14,21.83,0.0,584.48,584.48,0.0
+ptfaculty,8,"Kaiser Medical Plan 3, Dental Premier Plan 5, Opal Vision",EE + Sp/Partner,1099.58,125.06,47.99,0.0,1272.63,1272.63,0.0
+ptfaculty,8,"Kaiser Medical Plan 3, Dental Premier Plan 5, Opal Vision",EE + Child(ren),948.67,139.08,41.4,0.0,1129.15,1129.15,0.0
+ptfaculty,8,"Kaiser Medical Plan 3, Dental Premier Plan 5, Opal Vision",Full Family,1548.8,205.97,67.6,0.0,1822.37,1822.37,0.0
+ptfaculty,8,"Kaiser Medical Plan 3, Dental Premier Plan 6, Opal Vision",EE Only,499.51,48.21,21.83,0.0,569.55,569.55,0.0
+ptfaculty,8,"Kaiser Medical Plan 3, Dental Premier Plan 6, Opal Vision",EE + Sp/Partner,1099.58,95.42,47.99,0.0,1242.99,1242.99,0.0
+ptfaculty,8,"Kaiser Medical Plan 3, Dental Premier Plan 6, Opal Vision",EE + Child(ren),948.67,96.86,41.4,0.0,1086.93,1086.93,0.0
+ptfaculty,8,"Kaiser Medical Plan 3, Dental Premier Plan 6, Opal Vision",Full Family,1548.8,147.98,67.6,0.0,1764.38,1764.38,0.0
+ptfaculty,8,"Kaiser Medical Plan 3, Willamette Dental, Opal Vision",EE Only,499.51,49.79,21.83,0.0,571.13,571.13,0.0
+ptfaculty,8,"Kaiser Medical Plan 3, Willamette Dental, Opal Vision",EE + Sp/Partner,1099.58,99.63,47.99,0.0,1247.2,1247.2,0.0
+ptfaculty,8,"Kaiser Medical Plan 3, Willamette Dental, Opal Vision",EE + Child(ren),948.67,106.11,41.4,0.0,1096.18,1096.18,0.0
+ptfaculty,8,"Kaiser Medical Plan 3, Willamette Dental, Opal Vision",Full Family,1548.8,159.14,67.6,0.0,1775.54,1775.54,0.0

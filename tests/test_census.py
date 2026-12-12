@@ -1,0 +1,109 @@
+"""Census loader and multi-year costing. Every row here is made up; schedules and rates are the published public files."""
+from pathlib import Path
+
+from contractcomps import census as cs, costing as cc
+
+DATA = Path(__file__).resolve().parent.parent / "data"
+HDR = cs.FIELDS
+SCHED = ({("U", "classified"): {("1", 1): 40000.0, ("1", 2): 41000.0, ("1", 3): 42000.0, ("1", 4): 43000.0}}, {"2026-27"})
+PREM = {"classified": {("Plan A", "family"): 2000.0, ("Plan A", "ee_only"): 900.0}}
+RATES = (["line", "basis", "value", "wage_cap", "applies_to_units"],
+         [{"line": "pers_employer_opsrp", "basis": "pct", "value": "20"}, {"line": "pers_pickup", "basis": "pct", "value": "6"},
+          {"line": "medicare", "basis": "pct", "value": "1.45"}, {"line": "workers_comp", "basis": "per_fte", "value": "100"}])
+RULES = (cs.RULE_FIELDS, [{"unit": "U", "group": "classified", "payroll_steps_per_year": "2", "steps_land": "july_1",
+                           "top_payroll_step": "4", "opt_out_monthly": "300"}])
+SNAP = {"snapshot_date": "2026-10-01", "fiscal_year": "2026-27"}
+
+
+def row(code, step=1, salary=40000, **kw):
+    r = {f: "" for f in HDR}
+    r.update(row_code=code, unit="U", group="classified", level="1", payroll_step=str(step), pay_basis="12_month", fte="1",
+             annual_base_salary=str(salary), benefit_eligible="Y", medical_plan="Plan A", coverage_tier="family",
+             pers_tier="opsrp", status="active")
+    r.update(kw)
+    return r
+
+
+def profile(rows, hdr=HDR, rules=RULES):
+    return cs.build((hdr, rows), RATES, rules, SNAP, SCHED, PREM, raw=b"x")
+
+
+def test_extra_columns_like_name_block_the_load():
+    p = profile([dict(row("a"), name="Pat")], hdr=HDR + ["name"])
+    assert p["rows"] == [] and "Remove these columns" in p["errors"][0] and "name" in p["errors"][0]
+
+
+def test_messages_name_rows_and_columns_never_values():
+    p = profile([row("a", salary=123457, fte="7"), row("a", salary=123457), row("b", step=9, salary=123457),
+                 row("c", salary=48123)])
+    text = " ".join(p["errors"] + p["warnings"])
+    assert "row a: fte" in text and "row a: row_code is a duplicate" in text and "row b: level/payroll_step" in text
+    assert "row c: annual_base_salary differs" in text
+    assert "123457" not in text and "48123" not in text and "Plan A" not in text
+
+
+def test_paste_reader_takes_tabs_or_commas():
+    assert cs.read_text("a\tb\n1\t2\n")[1] == [{"a": "1", "b": "2"}]
+    assert cs.read_text("a,b\n1,2\n\n")[1] == [{"a": "1", "b": "2"}]
+
+
+def test_baseline_steps_raise_and_benefits_by_hand():
+    p = profile([row("a", step=1, salary=40000), row("b", step=4, salary=43000, coverage_tier="waived")])
+    assert not p["errors"], p["errors"]
+    out = cc.project(p["rows"], p["groups"], years=2, raises=[{"year": 2, "pct": 3.0, "month": 7}])
+    y1, y2 = out
+    assert y1["baseline"]["total"]["salary"] == 83000 and y1["ongoing_change"] == 0       # year 1: already placed
+    assert y2["baseline"]["total"]["salary"] == 42000 + 43000                            # a moves 2 payroll steps
+    assert y2["scenario"]["total"]["salary"] == round(85000 * 1.03, 2)
+    g = y1["baseline"]["total"]
+    assert g["health"] == 24000 and g["opt_out"] == 3600 and g["pers_employer"] == 16600 and g["pers_pickup"] == 4980
+    assert g["medicare"] == round(83000 * 0.0145, 2) and g["workers_comp"] == 200
+    # ongoing change = 3% of pay plus pay-based lines (PERS 20%, pickup 6%, medicare 1.45%)
+    assert abs(y2["ongoing_change"] - 85000 * 0.03 * 1.2745) < 0.05
+
+
+def test_mid_year_step_and_raise_are_prorated():
+    rules = (RULES[0], [dict(RULES[1][0], steps_land="step_date")])
+    p = profile([row("a", step=1, salary=40000, next_step_date="2027-01")], rules=rules)
+    y1 = cc.project(p["rows"], p["groups"], years=1, raises=[{"year": 1, "pct": 2.0, "month": 1}])[0]
+    assert y1["baseline"]["total"]["salary"] == 41000          # half a year at 40,000, half at 42,000
+    assert abs(y1["scenario"]["total"]["salary"] - 41000 * 1.01) < 1   # step and raise both from January
+
+
+def test_lump_sum_is_one_time_and_filtered():
+    p = profile([row("a", step=4, salary=43000), row("b", step=1, salary=20000, fte="0.5"),
+                 row("v", step=1, salary=40000, status="vacant_budgeted")])
+    y = cc.project(p["rows"], p["groups"], years=1, lumps=[{"year": 1, "amount": 1000}])[0]
+    assert y["ongoing_change"] == 0
+    assert abs(y["one_time"] - 1500 * 1.2745) < 0.05            # 1000 + 500 prorated, not the vacancy; PERS-subject by default
+    top = cc.project(p["rows"], p["groups"], years=1, lumps=[{"year": 1, "amount": 1000, "top_only": True, "pers": False}])[0]
+    assert abs(top["one_time"] - 1000 * 1.0145) < 0.01
+
+
+def test_health_cap_and_freeze_levers():
+    p = profile([row("a", step=1, salary=40000)])
+    y = cc.project(p["rows"], p["groups"], years=2, freeze=[2], health_cap={"family": 1500})[1]
+    assert y["scenario"]["total"]["salary"] == 40000 and y["baseline"]["total"]["salary"] == 42000
+    assert y["change"]["health"] == -6000
+
+
+def test_small_groups_are_combined_for_export():
+    out = cs.combine_small({"A x": {"employees": 9, "total": 10}, "B y": {"employees": 2, "total": 5}, "C z": {"employees": 1, "total": 1}})
+    assert set(out) == {"A x", "other (groups under 5)"} and out["other (groups under 5)"]["total"] == 6
+
+
+def test_published_lane_schedules_and_premiums_load():
+    sched, years = cs.load_schedules(DATA / "lane_payroll_schedules_2026-27.csv")
+    assert years == {"2026-27"} and sched[("LCCEF", "classified")][("1", 1)] == 27058
+    assert len(sched[("LCCEF", "classified")]) == 18 * 19 and sched[("LCCEA", "ft_faculty")][("1", 29)] == 110555
+    prem = cs.load_premiums(DATA / "lane_insurance_rates_2026-27.csv")
+    assert prem["classified"][("Moda Medical Plan 1, Dental Premier Plan 1, Opal Vision", "family")] == 2901.53
+
+
+def test_step_dates_outside_year_one_or_in_the_past():
+    rules = (RULES[0], [dict(RULES[1][0], steps_land="step_date")])
+    p = profile([row("a", next_step_date="2027-09"), row("b", next_step_date="2026-08")], rules=rules)
+    assert "row b: next_step_date is not after the snapshot date" in p["warnings"]
+    y1, y2 = cc.project(p["rows"], p["groups"], years=2)
+    assert y1["baseline"]["total"]["salary"] == 80000                    # neither moves in 2026-27
+    assert abs(y2["baseline"]["total"]["salary"] - ((40000 * 2 + 42000 * 10) + (40000 + 42000 * 11)) / 12) < 0.02   # Sept; Aug

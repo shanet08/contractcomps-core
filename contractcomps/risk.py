@@ -52,27 +52,32 @@ RULES = [
          "Requires the union's agreement for changes during the term, which gives up the employer's right to implement "
          "after the 90-day expedited bargaining period.",
          "The Employer will give notice and bargain changes to mandatory subjects as required by ORS 243.698.",
-         "ORS 243.698(4): expedited bargaining ends 90 days after notice and the employer may then implement."),
+         "ORS 243.698(4): expedited bargaining ends 90 calendar days after the employer's written notice is sent, "
+         "and the employer may then implement without further obligation to bargain."),
     Rule("maintain_all_conditions", r"(past practices?|existing (benefits|conditions|practices)|working conditions)"
          r"[^.]{0,60}(shall|will) (continue|be maintained|remain)|(maintain|continue)[^.]{0,40}(all|any) (past practices?|"
          r"existing (benefits|conditions|practices))", "management", "high",
          "Turns every unwritten practice into a contract term that only mutual agreement can change.",
          "This Agreement is the complete agreement of the parties; practices not stated here are not binding.",
-         "ORS 243.650(7)(a): 'other conditions of employment' are bargainable; written terms then bind until changed "
-         "by agreement, so an open-ended clause binds conditions nobody listed."),
+         "ORS 243.650(7)(a): 'employment relations' includes 'other conditions of employment'. Our reading, not "
+         "statute text: written terms bind until changed by agreement, so an open-ended clause binds conditions "
+         "nobody listed."),
     Rule("permissive_subject", r"(minimum staffing|staffing levels?|criteria for (the )?evaluation|evaluation criteria|"
          r"assignment of duties|scheduling of (services|classes)|school calendar|curriculum)", "management", "medium",
          "May be a permissive subject: the employer need not bargain it, and agreeing to it puts a management right into "
          "the contract.",
          "Leave it out, or state it as the Employer's right after consultation with the Association.",
          "ORS 243.650(7)(e)(B) (school districts) and (7)(g) (most other employers) exclude these subjects from "
-         "'employment relations'; check which paragraph covers your employer."),
+         "'employment relations'; (7)(f) covers police, fire and corrections. Exceptions: (7)(g) keeps staffing and "
+         "safety with a direct and substantial effect on employee safety, and workload whose effect is not "
+         "insubstantial; (7)(e)(A) makes class size and caseload limits in Title I schools mandatory."),
     Rule("internal_parity", r"\bme[- ]too\b|\bparity\b|most[- ]favou?red|same (percentage )?(increase|raise|adjustment)"
          r"[^.]{0,60}(any )?other (unit|bargaining unit|group|employees)", "management", "high",
          "Ties this unit's pay to whatever any other unit later wins, so one settlement re-prices several.",
          "Delete; compare pay with the same work at comparable employers instead.",
-         "ORS 243.746(4)(e): interest arbitrators compare with employees doing similar services in comparable "
-         "communities, not with the employer's other units."),
+         "ORS 243.746(4)(e): interest arbitrators compare overall compensation with employees performing similar "
+         "services in comparable communities (same or nearest population range within Oregon). Internal parity is "
+         "not a listed factor; it could come in only under (4)(h), and only if (a) to (g) are not enough."),
     Rule("grievance_beyond_contract", r"grievance[^.]{0,80}\bany (dispute|complaint|claim|matter|concern)", "management", "medium",
          "Sends disputes outside the contract (policy, discretion, past practice) to grievance and arbitration.",
          "A grievance is a claim that the Employer violated or misapplied a specific provision of this Agreement.",

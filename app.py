@@ -258,7 +258,8 @@ def load_schedules(path=HERE / "step_schedules_v2.csv", extra_path=HERE / "step_
     out = {}
     for r in lines:
         vals = [float(v.replace("$", "").replace(",", "")) for v in r["values"].split(";") if v.strip()]
-        pcts = [round((b / a - 1) * 100, 2) for a, b in zip(vals, vals[1:]) if a > 0]
+        pcts = [] if str(r.get("flags") or "").startswith("range only") else [  # entry-to-max is not a step
+            round((b / a - 1) * 100, 2) for a, b in zip(vals, vals[1:]) if a > 0]
         line = dict(r, pcts=pcts)
         c = out.setdefault(r["file"], {"lines": [], "pcts": [], "flagged_pcts": [], "pages": set(), "steps": 0})
         if not r.get("flags"):  # flagged lines (tiers, non-annual steps) don't count as yearly steps
@@ -654,7 +655,8 @@ def reference_employee(rows, f, sched, prem=None, group=None):
         lines = [l for l in lines if l.get("ranked_as") == group]
     pts, s_how = refemp.schedule_points(lines)
     salary = pts["median"] if pts else None
-    terms, notes = {}, [f"Salary: median step, {s_how}" if pts else f"Salary: {s_how}"]
+    terms, notes = {}, [f"Salary: median step, {s_how}" if salary is not None else
+                        f"Salary: {s_how}, entry and maximum only (no steps), so no median step" if pts else f"Salary: {s_how}"]
     years = {"pay_year": pts["year"] if pts else None, "health_year": None}
     h = main_record(rows, f, "health_insurance")
     if h:
@@ -688,8 +690,8 @@ def reference_employee(rows, f, sched, prem=None, group=None):
     if pk is not None:
         terms["pers_pickup_pct"] = pk
     notes.append(f"PERS pickup: {how}")
-    if salary is None:
-        return None, notes
+    if salary is None:   # a range-only schedule still shows its entry and top, unranked
+        return ({"missing": ["median_step_salary"], "points": pts, **years} if pts else None), notes
     c = costing.cost_employee({"salary": salary, "fte": 1, "health_tier": "family", "pers_tier": "any"}, terms, {})
     c["missing"] = [m for m in c["missing"] if m != "pers_employer"]   # employer PERS rates are not contract terms
     c.update(years, points=pts)

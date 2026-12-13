@@ -122,3 +122,27 @@ def test_scenarios_saved_and_costed_side_by_side():
 
 def test_spring_dated_raise_starts_the_current_fiscal_year():
     assert web.fiscal_years("January 1, 2026") == [2025] and web.fiscal_years("July 1, 2026") == [2026]
+
+
+def test_range_only_schedule_shows_entry_and_top_but_is_not_ranked():
+    from pathlib import Path
+    d = Path(web.HERE) / "data"
+    sched = web.load_schedules(d / "step_schedules_v2.csv", d / "step_schedules_extra.csv", d / "schedule_fixes.csv")
+    f = "Rogue_CC_Classified_OSEA_152_2022_2027.pdf"
+    assert sched[f]["pcts"] == [] and sched[f]["typical"] is None          # entry-to-max is not a step
+    cost, notes = web.reference_employee(web.load(), f, sched)
+    pts = cost["points"]
+    assert cost["missing"] == ["median_step_salary"] and pts["median"] is None and pts["step"] is None
+    assert (pts["year"], pts["entry"], pts["top"]) == (2026, 47250.0, 61347.0)   # Groups 1-9 x 1,968 hours, middle group 5
+    assert "no median step" in notes[0]
+
+
+def test_swocc_classified_2026_27_annual_schedule():
+    from pathlib import Path
+    d = Path(web.HERE) / "data"
+    sched = web.load_schedules(d / "step_schedules_v2.csv", d / "step_schedules_extra.csv", d / "schedule_fixes.csv")
+    cost, notes = web.reference_employee(web.load(), "Southwestern_Oregon_CC_Classified_AFT_3972.pdf", sched)
+    pts = cost["points"]
+    # Levels E-J, 2026-27 block, x 2,080: entry = median of step 1 (G $18.69, H $19.92), top = median of step 15 (G, H)
+    assert (pts["year"], pts["entry"], pts["top"]) == (2026, (38875 + 41434) / 2, (54954 + 58552) / 2)
+    assert cost["salary"] == pts["median"]

@@ -255,3 +255,41 @@ def test_schedule_fixes_date_lines_and_split_ranked_groups(tmp_path):
     ap, _ = web.reference_employee(rows, "x.pdf", s, group="academic professionals")
     assert fac["salary"] == 61000 and "2025-26" in notes[0] and ap["salary"] == 41000
     assert web.one_number("9 plus the winter closure") is None
+
+
+def test_like_for_like_ranks_each_peer_class_separately(monkeypatch):
+    monkeypatch.setattr(web, "HOME", "Lane CC")
+    assert web.peer_class("Lane_CC_Classified_LCCEF.pdf") == "Classified"
+    assert web.peer_class("X_CC_Academic_professionals_and_faculty.pdf", "academic professionals") == "Academic professionals"
+    assert web.peer_class("X_CC_Faculty.pdf", "full-time faculty and academic professional") == "Faculty"
+    assert web.peer_class("X_CC_Faculty.pdf", "part-time faculty") == "Faculty, part-time"
+    row = lambda col, f, n, g="all": {"college": col, "file": f, "unit": "u", "group": g, "fields": {"holiday_count": n}}
+    rows = [row("Lane CC", "Lane_CC_Faculty.pdf", "10"), row("Rogue CC", "Rogue_CC_Faculty.pdf", "11"),
+            row("Lane CC", "Lane_CC_Classified.pdf", "12"), row("Rogue CC", "Rogue_CC_Classified.pdf", "13")]
+    html = web.topic_html(rows, "holidays")
+    assert "Holiday count · Faculty" in html and "Holiday count · Classified" in html and "rank 2 of 2" in html
+    pooled = web.topic_html(rows, "holidays", like=False)
+    assert "rank 4 of 4" in pooled and "· Faculty" not in pooled
+
+
+def test_dated_health_record_and_schedule_points():
+    from contractcomps import refemp
+    rows = [{"file": "x.pdf", "clause": "health_insurance", "group": "full-time, full family (old)", "final": "sourced",
+             "plan_year": "2024-25", "source_url": "https://e", "fields": {"tier": "full family", "cost_sharing_rule": "College pays $1,000 of"}},
+            {"file": "x.pdf", "clause": "health_insurance", "group": "full-time, full family", "final": "sourced",
+             "plan_year": "2026-27", "source_url": "https://e", "fields": {"tier": "full family", "cost_sharing_rule": "College pays $1,500 of"}},
+            {"file": "x.pdf", "clause": "health_insurance", "group": "full-time, full family (future)", "final": "sourced",
+             "plan_year": "2027-28", "source_url": "https://e", "fields": {"tier": "full family", "cost_sharing_rule": "College pays $9,000 of"}}]
+    sched = {"x.pdf": {"lines": [{"schedule": "A | 2024-25", "values": "50,000;60,000;70,000", "flags": ""},
+                                 {"schedule": "B | 2024-25", "values": "52,000;62,000;72,000", "flags": ""}]}}
+    cost, notes = web.reference_employee(rows, "x.pdf", sched)
+    assert cost["health"] == 18000 and cost["health_year"] == 2026 and cost["pay_year"] == 2024
+    assert "plan year 2026-27" in " ".join(notes)
+    pts, _ = refemp.schedule_points(sched["x.pdf"]["lines"], step=2)
+    assert (pts["entry"], pts["step"], pts["median"], pts["top"]) == (51000, 61000, 61000, 71000)
+    assert refemp.schedule_points([{"values": "90,000", "flags": ""}])[0]["top"] is None
+
+
+def test_totalcomp_page_with_like_toggle_and_step():
+    for q in ("", "?like=0", "?step=5"):
+        assert c.get(f"/totalcomp{q}", auth=AUTH).status_code == 200

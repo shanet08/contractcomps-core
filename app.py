@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Resp
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
 from contractcomps.taxonomy import BY_KEY, PAYMENT_TYPE_NOTES
-from contractcomps import instance
+from contractcomps import instance, refemp
 
 HERE = Path(__file__).parent
 SECTIONS = {"Wages": ["wage_increase", "step_schedule", "one_time_payment", "reopener"],
@@ -55,6 +55,21 @@ def contract_label(file):
 def unit_type(file):
     """Bargaining-unit type from the contract file name. Academic professionals in faculty units count as faculty."""
     return "classified" if "Classified" in file or "Child_Development" in file else "faculty"
+
+
+PART_TIME = re.compile(r"part[- ]time|adjunct|hourly|less than", re.I)
+
+
+def peer_class(file, group=""):
+    """Like-for-like class: faculty, academic professionals and classified, full- or part-time, are never ranked together."""
+    g = group or ""
+    if unit_type(file) == "classified":
+        base = "Classified"
+    elif re.search(r"academic prof", g, re.I) and not re.search(r"faculty", g, re.I):
+        base = "Academic professionals"
+    else:
+        base = "Faculty"
+    return base + (", part-time" if PART_TIME.search(g) else "")
 
 
 def corrections(path=HERE / "corrections.csv"):
@@ -318,7 +333,7 @@ details summary{cursor:pointer;color:#1f3a5f}blockquote{margin:6px 0;padding:6px
 .panel h2{font-size:16px;margin:6px 0}.panel h3{font-size:14px;margin:12px 0 4px}table.sum{width:auto}table.sum td,table.sum th{padding:4px 12px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:4px;margin:8px 0}.cb{font-size:14px}
 button.btn{border:0;font:inherit;cursor:pointer}nav.toggle a{border-radius:16px}
-tr.home td{background:#fff4d6;font-weight:600}.rl{margin:6px 0}
+tr.home td{background:#fff4d6;font-weight:600}tr.cls th{background:#eef2f6;text-align:left}.rl{margin:6px 0}
 ins{background:#fff3a0;text-decoration:none}del{color:#a11}
 footer{padding:16px 24px;font-size:12px;color:#5a6472}"""
 
@@ -471,11 +486,28 @@ def metrics(shown, clause):
     return [(label, vals) for label, vals in out if len(vals) >= 2]
 
 
-def topic_html(shown, clause, home=None):
-    """Median, range, the home college's rank and gap, and a full ranked list for each countable figure."""
+def like_toggle(base, like):
+    """Link that switches like-for-like ranking on or off (base ends with 'like=')."""
+    on = like != "0"
+    return (f"<p class='note'>Like-for-like ranking is <b>{'on' if on else 'off'}</b>: "
+            f"{'faculty, academic professionals and classified, full- and part-time, are ranked separately' if on else 'all units are ranked together'}. "
+            f"<a href='{base}{'0' if on else '1'}'>Turn {'off' if on else 'on'}</a></p>")
+
+
+def topic_html(shown, clause, home=None, like=True):
+    """Median, range, the home college's rank and gap, and a full ranked list for each countable figure.
+    like=True ranks each peer class (faculty, academic professionals, classified; full- or part-time) on its own."""
     home = HOME if home is None else home
-    out, lists = [], []
+    out, lists, series = [], [], []
     for label, vals in metrics(shown, clause):
+        if not like:
+            series.append((label, vals))
+            continue
+        by = {}
+        for r, n in vals:
+            by.setdefault(peer_class(r.get("file", ""), r.get("group", "")), []).append((r, n))
+        series += [(f"{label} · {cls}", v) for cls, v in sorted(by.items()) if len(v) >= 2]
+    for label, vals in series:
         nums = sorted((n for _, n in vals), reverse=True)
         med = statistics.median(nums)
         rank = lambda n: 1 + sum(x > n for x in nums)
@@ -498,14 +530,15 @@ def topic_html(shown, clause, home=None):
     return ("<details open class='panel'><summary><b>Across colleges</b></summary><p class='note'>Only values that are "
             "a single plain number in the field's own unit are counted (e.g. a personal-leave value given in hours is left out "
             "of a days field); tables, ranges, formulas and text fields are shown below but not counted. "
-            "Rank: highest = 1; ties share a rank. Each unit or group is ranked separately.</p>"
+            "Rank: highest = 1; ties share a rank. Each unit or group is ranked separately"
+            + (", and only against its own peer class (like-for-like)." if like else "; all classes pooled.") + "</p>"
             "<table class='sum'><thead><tr><th>Figure</th><th>Median</th><th>Range</th><th>Records</th>"
             f"<th>{who}: rank and gap</th></tr></thead><tbody>{''.join(out)}</tbody></table>{''.join(lists)}</details>")
 
 
 @app.get("/", response_class=HTMLResponse)
 def home(clause: str = Query("wage_increase"), payment_type: str = "", kind: str = "",
-         c: list[str] = Query(default=[]), home: str = ""):
+         c: list[str] = Query(default=[]), home: str = "", like: str = "1"):
     if clause not in CLAUSES:
         raise HTTPException(404, "Unknown clause")
     if payment_type and payment_type not in PAYMENT_TYPE_NOTES:
@@ -517,7 +550,7 @@ def home(clause: str = Query("wage_increase"), payment_type: str = "", kind: str
     shown, missing = comparison(rows, clause, payment_type, kind, comps)
     keys = field_keys(clause)
     qs = lambda **kw: urlencode({"clause": clause, "kind": kind, "payment_type": payment_type, "c": comps,
-                                 "home": home, **kw}, doseq=True)
+                                 "home": home, "like": like, **kw}, doseq=True)
 
     nav = "<br>".join(f"<b>{sec}:</b> " + "".join(
         f'<a class="{"on" if x == clause else ""}" href="/?{qs(clause=x, payment_type="")}">'
@@ -574,7 +607,8 @@ def home(clause: str = Query("wage_increase"), payment_type: str = "", kind: str
     # the home college is always ranked, even when it isn't one of the picked comparators
     ranked = shown if not comps or mine in comps else comparison(rows, clause, payment_type, kind, comps + (mine,))[0]
     panel = ((summary_html(averages(rows, kind, comps), kind, comps) if clause in SECTIONS["Wages"] else "")
-             + topic_html(ranked, clause, mine))
+             + like_toggle(f"/?{qs(like='')}", like)
+             + topic_html(ranked, clause, mine, like != "0"))
     return page(BY_KEY[clause].label,
                 f"<nav class='toggle'>{toggle}</nav>{picker}{panel}"
                 f"<nav>{nav}</nav><div class='bar'>{bar}<span class='note'>{len(shown)} records</span></div>"
@@ -589,8 +623,11 @@ def main_record(rows, f, clause):
     """The contract's record for its main (full-time) group, or None."""
     rs = [r for r in rows if r["file"] == f and r["clause"] == clause and r["final"] in SHOWN]
     rs = [r for r in rs if not any(w in r["group"].lower() for w in MAIN_GROUP_SKIP)]
-    # a published current rate for the family tier beats an older contract figure
-    rs.sort(key=lambda r: not (r["final"] == "sourced" and "family" in str(r["fields"].get("tier", "")).lower()))
+    from contractcomps.refemp import TARGET_FY
+    plan = lambda r: int(r["plan_year"][:4]) if (r.get("plan_year") or "")[:4].isdigit() else None
+    rs = [r for r in rs if (plan(r) or 0) <= TARGET_FY]   # a future plan year doesn't apply yet
+    # a dated family-tier record (the latest plan year, history kept) beats an older contract figure
+    rs.sort(key=lambda r: (not (r["final"] == "sourced" and "family" in str(r["fields"].get("tier", "")).lower()), -(plan(r) or 0)))
     return rs[0] if rs else None
 
 
@@ -613,19 +650,25 @@ def reference_employee(rows, f, sched, prem=None, group=None):
     lines = sched.get(f, {}).get("lines", [])
     if any(l.get("ranked_as") for l in lines):
         lines = [l for l in lines if l.get("ranked_as") == group]
-    salary, s_how = refemp.median_step_salary(lines)
-    terms, notes = {}, [f"Salary: {s_how}"]
+    pts, s_how = refemp.schedule_points(lines)
+    salary = pts["median"] if pts else None
+    terms, notes = {}, [f"Salary: median step, {s_how}" if pts else f"Salary: {s_how}"]
+    years = {"pay_year": pts["year"] if pts else None, "health_year": None}
     h = main_record(rows, f, "health_insurance")
     if h:
         m, how = refemp.family_monthly(h["fields"])
         published = h["final"] == "sourced" and h.get("source_url")
-        hy = refemp.TARGET_FY if published else refemp.latest_year(h.get("quote", ""), m)
+        plan = (h.get("plan_year") or "")[:4]
+        hy = int(plan) if plan.isdigit() else refemp.latest_year(h.get("quote", ""), m)
+        if plan.isdigit():
+            years["health_year"] = hy
+            how += f" (plan year {refemp.fy_label(hy)})"
         if h["final"] == "sourced" and not published:   # contract figure added from a page check, not a published rate
             how = how.replace("(published rate)", f"(contract, PDF page {h.get('pdf_page') or '?'}, added from a page check)")
         if m is not None and hy is not None and hy < refemp.TARGET_FY - 2:
             m, how = None, f"{how}, but dated {hy} in the contract: too old to compare"
-        elif m is not None and hy:
-            how += f" (the quote names years up to {hy})"   # a year range's end year, so not the plan year itself
+        elif m is not None and hy and not plan.isdigit():
+            how += f" (the quote names years up to {hy}; plan year not recorded)"   # a year range's end year, so not the plan year itself
         if m is not None:
             terms["health_monthly"] = {"family": m}
         elif (share := refemp.family_share(h["fields"])) is not None:
@@ -647,12 +690,14 @@ def reference_employee(rows, f, sched, prem=None, group=None):
         return None, notes
     c = costing.cost_employee({"salary": salary, "fte": 1, "health_tier": "family", "pers_tier": "any"}, terms, {})
     c["missing"] = [m for m in c["missing"] if m != "pers_employer"]   # employer PERS rates are not contract terms
+    c.update(years, points=pts)
     return c, notes
 
 
-def ranking(rows, kind, comps, mine):
+def ranking(rows, kind, comps, mine, like=True):
     """Total-comp lines: (ranked best first, incomplete, no schedule, ranked totals, median).
-    Each line is (file, cost, notes, unit). The home college is always included."""
+    Each line is (file, cost, notes, unit); a ranked cost also carries peer_class, rank and median (within its
+    peer class when like=True). The home college is always included."""
     sched, prem = load_schedules(), premiums()
     files = sorted({r["file"] for r in rows if in_scope(r, kind, comps) or (mine and r["college"] == mine and in_scope(r, kind))})
     done, gaps = [], []
@@ -662,41 +707,91 @@ def ranking(rows, kind, comps, mine):
             unit = contract_label(f)[1] + (f" ({g})" if g else "")
             (done if cost else gaps).append((f, cost, notes, unit))
     partial = [x for x in done if x[1]["missing"]]
-    done = sorted((x for x in done if not x[1]["missing"]), key=lambda x: -x[1]["total"])
+    done = [x for x in done if not x[1]["missing"]]
+    for f, cst, notes, unit in done:
+        cst["peer_class"] = peer_class(f, unit.rpartition("(")[2]) if like else "All units"
+    for cls in {x[1]["peer_class"] for x in done}:
+        ts = [x[1]["total"] for x in done if x[1]["peer_class"] == cls]
+        for x in done:
+            if x[1]["peer_class"] == cls:
+                x[1].update(rank=1 + sum(t > x[1]["total"] for t in ts), median=statistics.median(ts), of=len(ts))
+    done.sort(key=lambda x: (x[1]["peer_class"], -x[1]["total"]))
     totals = [x[1]["total"] for x in done]
     return done, partial, gaps, totals, statistics.median(totals) if totals else 0
 
 
 @app.get("/totalcomp", response_class=HTMLResponse)
-def totalcomp(kind: str = "", c: list[str] = Query(default=[]), home: str = ""):
+def totalcomp(kind: str = "", c: list[str] = Query(default=[]), home: str = "", like: str = "1", step: int = 0):
     rows, colleges, comps = scope(kind, c)
     if home and home != "-" and home not in colleges:
         raise HTTPException(404, "Unknown college")
     mine = "" if home == "-" else (home or HOME)
-    done, partial, gaps, totals, med = ranking(rows, kind, comps, mine)
-    money_ = lambda v: f"${v:,.0f}"
+    step = max(0, min(step, 60))
+    done, partial, gaps, totals, med = ranking(rows, kind, comps, mine, like != "0")
+    money_ = lambda v: f"${v:,.0f}" if v is not None else "–"
+    fyl = lambda y: refemp.fy_label(y) if y else "?"
     how = lambda notes: ("<details><summary>How</summary><ul class='note'>"
                          + "".join(f"<li>{escape(n)}</li>" for n in notes) + "</ul></details>")
-    body = "".join(
-        f"<tr{' class=home' if contract_label(f)[0] == mine else ''}><td>{1 + sum(t > cst['total'] for t in totals)}</td>"
-        f"<td class='c'>{escape(contract_label(f)[0])}</td><td>{escape(unit)}</td>"
-        f"<td>{money_(cst['salary'])}</td><td>{money_(cst['health'])}</td><td>{money_(cst['pers_pickup'])}</td>"
-        f"<td><b>{money_(cst['total'])}</b></td><td>{cst['total'] - med:+,.0f}</td><td>{how(notes)}</td></tr>"
-        for f, cst, notes, unit in done)
+
+    def years(cst):
+        p, h = cst.get("pay_year"), cst.get("health_year")
+        warn = " ⚠ years differ" if p and h and abs(p - h) >= 2 else ""
+        return f"pay {fyl(p)}<br>health {fyl(h) if h else 'not recorded'}{warn}"
+
+    head = lambda cls: (f"<tr class='cls'><th colspan='10'>{escape(cls)}</th></tr>")
+    body, last = [], None
+    for f, cst, notes, unit in done:
+        if cst["peer_class"] != last:
+            body.append(head(cst["peer_class"]))
+            last = cst["peer_class"]
+        body.append(
+            f"<tr{' class=home' if contract_label(f)[0] == mine else ''}><td>{cst['rank']} of {cst['of']}</td>"
+            f"<td class='c'>{escape(contract_label(f)[0])}</td><td>{escape(unit)}</td>"
+            f"<td>{money_(cst['salary'])}</td><td>{money_(cst['health'])}</td><td>{money_(cst['pers_pickup'])}</td>"
+            f"<td><b>{money_(cst['total'])}</b></td><td>{cst['total'] - cst['median']:+,.0f}</td>"
+            f"<td class='note'>{years(cst)}</td><td>{how(notes)}</td></tr>")
+    # entry / chosen step / median / top, ranked within the same peer class
+    pts = [(f, unit, cst) for f, cst, _, unit in done + partial if cst.get("points")]
+    cols = ["entry"] + (["step"] if step else []) + ["median", "top"]
+    names = {"entry": "Entry", "step": f"Step {step}", "median": "Median step", "top": "Top step"}
+    by = {}
+    for f, unit, cst in pts:
+        by.setdefault(peer_class(f, unit.rpartition("(")[2]) if like != "0" else "All units", []).append((f, unit, cst))
+    sched_rows = []
+    for cls, items in sorted(by.items()):
+        sched_rows.append(f"<tr class='cls'><th colspan='{3 + len(cols)}'>{escape(cls)}</th></tr>")
+        for f, unit, cst in sorted(items, key=lambda x: -(x[2]["points"]["top"] or x[2]["points"]["median"])):
+            cells = []
+            for k in cols:
+                v = cst["points"][k]
+                vs = [i[2]["points"][k] for i in items if i[2]["points"][k] is not None]
+                cells.append(f"<td>{money_(v)}" + (f" <span class='note'>({1 + sum(x > v for x in vs)} of {len(vs)})</span>" if v is not None else "") + "</td>")
+            sched_rows.append(f"<tr{' class=home' if contract_label(f)[0] == mine else ''}><td class='c'>{escape(contract_label(f)[0])}</td>"
+                              f"<td>{escape(unit)}</td><td>{fyl(cst['points']['year'])}</td>{''.join(cells)}</tr>")
     part_list = "".join(f"<tr{' class=home' if contract_label(f)[0] == mine else ''}><td class='c'>{escape(contract_label(f)[0])}</td>"
                         f"<td>{escape(unit)}</td><td>{escape(', '.join(nice(m) for m in cst['missing']))}</td>"
                         f"<td>{how(notes)}</td></tr>" for f, cst, notes, unit in partial)
     gap_list = "".join(f"<li>{escape(contract_label(f)[0] + ' · ' + unit)}: {escape(notes[0])}</li>" for f, _, notes, unit in gaps)
-    toggle = "".join(f'<a class="{"on" if k == kind else ""}" href="/totalcomp?{urlencode({"kind": k, "c": comps, "home": home}, doseq=True)}">{v}</a>'
-                     for k, v in KINDS.items())
+    q = lambda **kw: urlencode({"kind": kind, "c": comps, "home": home, "like": like, "step": step or "", **kw}, doseq=True)
+    toggle = "".join(f'<a class="{"on" if k == kind else ""}" href="/totalcomp?{q(kind=k)}">{v}</a>' for k, v in KINDS.items())
+    keep = "".join(f'<input type="hidden" name="{k}" value="{escape(str(v))}">' for k, v in
+                   [("kind", kind), ("home", home), ("like", like)] + [("c", x) for x in comps])
+    step_form = (f"<form class='bar'>{keep}<label>Also show step <input type='number' name='step' min='1' max='60' "
+                 f"value='{step or ''}' style='width:4em'></label> <button class='btn'>Show</button></form>")
     return page("Total compensation", f"""<nav class='toggle'>{toggle}</nav><p><a href="/?{urlencode({"kind": kind, "c": comps, "home": home}, doseq=True)}">Back to comparisons</a></p>
+{like_toggle(f"/totalcomp?{q(like='')}", like)}
 <div class='panel'><h2>Total compensation: reference employee</h2><p class='note'>One full-time employee at the median step of each
 contract's salary schedule, with family health coverage. Total = salary + the college's family health contribution (12 months) +
-PERS pickup. Employer PERS rates, payroll taxes and paid time off are left out: they are not contract terms. Amounts come from
-each contract's latest schedule year, so years can differ (see How). Contracts missing a piece are listed below, not ranked.
-Rank: highest = 1. Median {money_(med)}.</p>
+PERS pickup. Employer PERS rates, payroll taxes and paid time off are left out: they are not contract terms. Pay comes from
+each contract's latest schedule year up to {refemp.fy_label(refemp.TARGET_FY)}; health comes from the latest dated plan year
+recorded for it. The Years column shows both, and flags a gap of two years or more. Contracts missing a piece are listed below,
+not ranked. Rank: highest = 1, within each peer class when like-for-like is on.</p>
 <table><thead><tr><th>Rank</th><th>College</th><th>Contract</th><th>Salary (median step)</th><th>Family health</th><th>PERS pickup</th>
-<th>Total</th><th>vs median</th><th>Source</th></tr></thead><tbody>{body}</tbody></table>
+<th>Total</th><th>vs class median</th><th>Years</th><th>Source</th></tr></thead><tbody>{''.join(body)}</tbody></table>
+<h3>Salary schedule: entry, median and top</h3><p class='note'>From each contract's latest schedule year: the value at each point on
+every annual schedule line, then the median across lines (the middle level of a grid). Rank in brackets, within the class.</p>
+{step_form}<table><thead><tr><th>College</th><th>Contract</th><th>Year</th>{''.join(f"<th>{names[k]}</th>" for k in cols)}</tr></thead>
+<tbody>{''.join(sched_rows)}</tbody></table>
 <h3>Incomplete: not ranked ({len(partial)})</h3><p class='note'>A piece of the total could not be read from the contract,
 so these are left out of the rank and the median rather than shown low.</p><table><thead><tr><th>College</th><th>Contract</th>
 <th>Missing</th><th>Source</th></tr></thead><tbody>{part_list}</tbody></table>
@@ -824,10 +919,11 @@ def proposal_comparisons(rep, rows, kind, mine):
     if set(rep["clauses"]) & COST_CLAUSES:
         done, _, _, totals, med = ranking(rows, kind, (), mine)
         blocks.append({"title": "Total compensation rank (reference employee)", "headers": ["Rank", "College", "Contract", "Total", "vs median"],
-                       "note": (f"Median step salary + family health + PERS pickup; median ${med:,.0f}. Details on the Total compensation screen."
+                       "note": ("Median step salary + family health + PERS pickup, ranked within each peer class (faculty, academic "
+                                "professionals, classified). Details on the Total compensation screen."
                                 if done else "No ranked lines: the salary schedule files (step_schedules_v2.csv) are not on this computer."),
-                       "rows": [{"cells": [1 + sum(t > c["total"] for t in totals), contract_label(f)[0], unit, f"${c['total']:,.0f}",
-                                           f"{c['total'] - med:+,.0f}"], "home": contract_label(f)[0] == mine,
+                       "rows": [{"cells": [f"{c['rank']} of {c['of']} ({c['peer_class']})", contract_label(f)[0], unit, f"${c['total']:,.0f}",
+                                           f"{c['total'] - c['median']:+,.0f}"], "home": contract_label(f)[0] == mine,
                                  "cite": f"{' '.join(contract_label(f))}: " + "; ".join(notes)} for f, c, notes, unit in done]})
     for clause in rep["clauses"]:
         if clause not in CLAUSES:

@@ -146,3 +146,31 @@ def test_swocc_classified_2026_27_annual_schedule():
     # Levels E-J, 2026-27 block, x 2,080: entry = median of step 1 (G $18.69, H $19.92), top = median of step 15 (G, H)
     assert (pts["year"], pts["entry"], pts["top"]) == (2026, (38875 + 41434) / 2, (54954 + 58552) / 2)
     assert cost["salary"] == pts["median"]
+
+
+def test_erb_store_read_incrementally_while_a_download_appends(tmp_path, monkeypatch):
+    from contractcomps import erb
+    store = tmp_path / "erb.jsonl.gz"
+    monkeypatch.setattr(web, "ERB_STORE", store)
+    monkeypatch.setattr(web, "_erb_cache", {})
+    rec = lambda i: {"kind": "order", "id": str(i), "meta": {}, "url": f"https://x/{i}.pdf",
+                     "pages": [{"pdf_page": 1, "printed_page": None, "text": f"order {i}"}]}
+    erb.append_store(str(store), rec(1))
+    assert len(web._erb_records()) == 1
+    erb.append_store(str(store), rec(2))
+    good = store.stat().st_size
+    with open(store, "ab") as f:          # the download is part-way through writing record 3
+        f.write(__import__("gzip").compress(b'{"kind": "order", "id": "3"')[:15])
+    assert len(web._erb_records()) == 2 and web._erb_cache["size"] < good
+    data = store.read_bytes()[:good]
+    store.write_bytes(data)
+    erb.append_store(str(store), rec(3))
+    assert sorted(r["id"] for r in web._erb_records().values()) == ["1", "2", "3"]
+    store.write_bytes(b"")                # store replaced: read again from scratch
+    assert web._erb_records() == {}
+
+
+def test_search_flattens_each_page_once():
+    pages = {"A.pdf": [dict(p) for p in PAGES["A.pdf"]]}
+    search.search(pages, "sick")
+    assert pages["A.pdf"][0]["_low"].startswith("article 9 sick leave")

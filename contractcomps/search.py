@@ -29,7 +29,9 @@ def search(pages_by_file, query, limit=50):
     hits = []
     for f, pages in pages_by_file.items():
         for p in pages:
-            low = " ".join(p["text"].split()).lower()
+            low = p.get("_low")
+            if low is None:   # flattened once per page and kept on the cached page, not redone every search
+                low = p["_low"] = " ".join(p["text"].split()).lower()
             if all(t in low for t in ts):
                 i = low.find(ts[0])
                 snippet = " ".join(p["text"].split())[max(0, i - 160): i + 240]

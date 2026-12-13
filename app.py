@@ -8,7 +8,7 @@ Run (PowerShell, from this folder):
     python -m uvicorn app:app --port 8000
 then open http://localhost:8000 (any user name, that password).
 """
-import csv, io, json, os, re, secrets, statistics
+import csv, gzip, io, json, os, re, secrets, statistics
 from html import escape
 from urllib.parse import urlencode
 from pathlib import Path
@@ -886,10 +886,26 @@ COST_CLAUSES = {"wage_increase", "step_schedule", "health_insurance", "retiremen
 LLM = None            # tests put a stub here; None = the Anthropic API (paid)
 
 
-@lru_cache(maxsize=8)
+@lru_cache(maxsize=None)   # 27-odd contracts; reading a PDF takes seconds, so keep them all
 def contract_pages(file):
+    """Page text of a contract PDF, kept on disk (pdfs/.pages/) so a restart doesn't re-read every PDF.
+    The saved copy is used only while the PDF's size and date are unchanged."""
     from contractcomps.pdftext import read_pages
-    return read_pages(HERE / "pdfs" / file)
+    path = HERE / "pdfs" / file
+    st = path.stat()
+    saved = HERE / "pdfs" / ".pages" / (file + ".json")
+    stamp = [st.st_size, st.st_mtime]
+    if saved.is_file():
+        try:
+            d = json.loads(saved.read_text(encoding="utf-8"))
+            if d["stamp"] == stamp:
+                return d["pages"]
+        except (ValueError, KeyError):
+            pass   # unreadable copy: read the PDF again
+    pages = read_pages(path)
+    saved.parent.mkdir(exist_ok=True)
+    saved.write_text(json.dumps({"stamp": stamp, "pages": pages}), encoding="utf-8")
+    return pages
 
 
 def contracts_here(rows):
@@ -2090,12 +2106,28 @@ _erb_cache = {}
 
 
 def _erb_records():
-    """ERB order and award texts (erb_index.py fetch), reloaded when the store changes."""
+    """ERB order and award texts (erb_index.py fetch). The store only grows (one gzip member per record), so while
+    a download is adding to it, only the new bytes are read; a shrunk or replaced store is read again in full."""
     from contractcomps import erb
-    m = ERB_STORE.stat().st_mtime if ERB_STORE.is_file() else None
-    if _erb_cache.get("mtime") != m:
-        recs = erb.read_store(ERB_STORE) if m else []
-        _erb_cache.update(mtime=m, recs={erb.key(r): r for r in recs})
+    size = ERB_STORE.stat().st_size if ERB_STORE.is_file() else 0
+    if size < _erb_cache.get("size", 0) or "recs" not in _erb_cache:
+        _erb_cache.update(size=0, recs={})
+    if size > _erb_cache["size"]:
+        with open(ERB_STORE, "rb") as f:
+            f.seek(_erb_cache["size"])
+            new, done = [], True
+            try:
+                with gzip.GzipFile(fileobj=f) as z:
+                    for line in z:
+                        try:
+                            new.append(json.loads(line))
+                        except ValueError:
+                            pass
+            except (EOFError, OSError):
+                done = False   # a record half-written by the download: read these bytes again next time
+        _erb_cache["recs"].update({erb.key(r): r for r in new})   # keyed, so a re-read never duplicates
+        if done:
+            _erb_cache["size"] = size
     return _erb_cache["recs"]
 
 

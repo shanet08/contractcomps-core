@@ -1,7 +1,7 @@
 """Guardrail: the core holds public-source material only. Fails if any tracked text file carries a marker of a
 private employer or union source (cost workbooks, trackers, internal drives, rosters). Lane's published contracts,
 schedules and rate sheets are public and allowed. To add a public file that trips a marker, add it to ALLOW with why."""
-import re
+import re, subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -14,8 +14,18 @@ ALLOW = {"tests/test_provenance.py": "lists the markers"}
 TEXT = {".py", ".md", ".csv", ".json", ".txt", ".toml", ".cfg", ".ini", ".yml", ".yaml", ".html"}
 
 
+def tracked():
+    """Files git tracks (a college's local data, settings and outputs are never in the repository); every file
+    when this copy is not a git checkout."""
+    try:
+        out = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, check=True).stdout
+        return [ROOT / x for x in out.decode().split("\0") if x]
+    except (OSError, subprocess.CalledProcessError):
+        return list(ROOT.rglob("*"))
+
+
 def files():
-    for p in ROOT.rglob("*"):
+    for p in tracked():
         rel = p.relative_to(ROOT).as_posix()
         if p.is_file() and p.suffix.lower() in TEXT and not rel.startswith((".git/", ".pytest_cache/")) \
                 and "__pycache__" not in rel and rel not in ALLOW:

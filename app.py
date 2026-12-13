@@ -1189,7 +1189,7 @@ from contractcomps import census as cs
 CENSUS = {}                 # id -> profile (in memory only)
 IDLE = 4 * 3600
 COST_SESSIONS = {}          # cookie token -> expiry, when CC_COSTING_PASSWORD is set
-MONTHS = ["July", "August", "September", "October", "November", "December", "January", "February", "March", "April", "May", "June"]
+FY_MONTHS = ["July", "August", "September", "October", "November", "December", "January", "February", "March", "April", "May", "June"]   # form order, July first; MONTHS above is calendar order for fiscal_years()
 
 
 # Published pay schedules and benefit rate sheet for the employer whose census is costed (public data files).
@@ -1381,7 +1381,7 @@ def census_section(token, rep, request):
     opts = "".join(f"<option value='{cid}'>As of {escape(p['date'])} ({escape(p['fy'])}), {len(p['rows'])} rows</option>" for cid, p in ready.items())
     raise_inputs = " ".join(f"year {y} <input name='raise{y}' size='4' value='{s['raises'][y - 1]:g}' >%" if y <= len(s["raises"])
                             else f"year {y} <input name='raise{y}' size='4'>%" for y in range(1, 5))
-    month_opts = "".join(f"<option value='{(k + 6) % 12 + 1}'>{m}</option>" for k, m in enumerate(MONTHS))
+    month_opts = "".join(f"<option value='{(k + 6) % 12 + 1}'>{m}</option>" for k, m in enumerate(FY_MONTHS))
     return out + f"""<form class='panel' method='post' action='/analyze/{token}/census'><h3>Cost against the employee census</h3>
 <p class='note'>Pre-filled from the proposal's figures where it names raises or a one-time payment. Check them: nothing is costed
 until you press Cost. Year 1 is the census fiscal year; steps move as usual in the baseline and the proposal.</p>
@@ -2222,7 +2222,7 @@ def scenarios_page(request: Request, census: str = "", s: list[str] = Query(defa
            f"<div class='grid'>{boxes}</div><button class='btn'>Cost side by side</button></form>" if ready and saved else
            "<p class='panel'>" + ("No employee census is loaded: <a href='/census'>load one</a>. " if not ready else "")
            + ("Save a scenario below to compare." if not saved else "") + "</p>")
-    month_opts = "".join(f"<option value='{(k + 6) % 12 + 1}'>{m}</option>" for k, m in enumerate(MONTHS))
+    month_opts = "".join(f"<option value='{(k + 6) % 12 + 1}'>{m}</option>" for k, m in enumerate(FY_MONTHS))
     raise_inputs = " ".join(f"year {y} <input name='raise{y}' size='4'>%" for y in range(1, 7))
     return page("Scenarios", f"""<p><a href="/">Back to comparisons</a> · <a href="/census">Employee census</a></p>{err}{run}{result}
 <div class='panel'><h2>Saved scenarios</h2><p class='note'>A scenario is a set of inputs (raises, a lump sum, step freeze, health caps),

@@ -118,3 +118,7 @@ def test_scenarios_saved_and_costed_side_by_side():
     assert calls[0][1]["raises"] == [{"year": 1, "pct": 3.0, "month": 7}] and calls[1][1]["lumps"][0]["amount"] == 1000.0
     c.post("/scenarios/delete", data={"name": "Lump"}, auth=AUTH)
     assert set(web.saved_scenarios()) == {"Three"}
+
+
+def test_spring_dated_raise_starts_the_current_fiscal_year():
+    assert web.fiscal_years("January 1, 2026") == [2025] and web.fiscal_years("July 1, 2026") == [2026]

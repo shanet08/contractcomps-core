@@ -301,3 +301,5 @@ def test_paid_days_off_and_effective_hourly():
     assert days == 48.5 and missing == [] and hourly == round(60000 / (2080 - 48.5 * 8), 2)
     assert web.pto_figures(dict(row, vacation_days=""), 60000) == (None, None, ["vacation"])
     assert web.pto_figures(dict(row, closure_days="0"), 60000)[0] == 38.5   # an explicit 0 = none in the contract
+    assert web.pto_figures(dict(row, annual_hours=""), 60000) == (48.5, None, [])
+    assert web.pto_figures(dict(row, annual_hours="1260", hours_per_day="7"), 60000)[1] == round(60000 / (1260 - 48.5 * 7), 2)

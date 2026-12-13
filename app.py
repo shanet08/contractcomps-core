@@ -651,15 +651,19 @@ def paid_time_off(path=data_path("paid_time_off.csv")):
 
 def pto_figures(row, salary):
     """(paid days off, effective hourly value, pieces not found). Days and hourly are None while a piece is missing:
-    a missing piece is flagged, never counted as zero. Hourly = salary / (annual hours - paid days off x hours per day)."""
+    a missing piece is flagged, never counted as zero. Hourly = salary / (annual hours - paid days off x hours per day),
+    with hours_per_day from the row or annual hours / 260; no hourly when annual hours are not stated."""
     if not row:
         return None, None, ["no paid-time-off record"]
     missing = [k.replace("_days", "") for k in PTO_PIECES if not (row.get(k) or "").strip()]
     if missing:
         return None, None, missing
     days = sum(float(row[k]) for k in PTO_PIECES)
+    if not (row.get("annual_hours") or "").strip():   # contract states work days but not hours: days still count
+        return days, None, []
     hours = float(row["annual_hours"])
-    return days, round(salary / (hours - days * hours / 260), 2), []
+    per_day = float(row.get("hours_per_day") or 0) or hours / 260   # a 2,080-hour year is 260 days of 8 hours
+    return days, round(salary / (hours - days * per_day), 2), []
 
 
 def premiums(path=data_path("premiums.csv")):

@@ -53,3 +53,5 @@ audit's public-only spec, not copied from the earlier code.
 | `contractcomps/instance.py` | public | Admin settings: AI provider, encrypted key, monthly cap, usage log (PR #5) |
 | `contractcomps/library.py` | public | Shared public contract library: intake, review against the public copy, releases (PR #5) |
 | `docs/COLLEGE_SETUP.md` | public | Hosting and setup guide for a college's copy (PR #5) |
+| `contractcomps/peers.py`, `contractcomps/tracker.py`, `contractcomps/search.py`, `watch_contracts.py` | public | Saved peer groups, settlement watch and per-contract status, full-text search and page-cited Q&A (generic code, written Dec 13 2026 from the public competitor scan; reads public contracts only) |
+| `tests/test_competitor_features.py` | public | Made-up pages and inputs, plus public contract data |

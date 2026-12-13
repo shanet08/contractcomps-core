@@ -1,0 +1,124 @@
+"""Peer groups, settlement tracker, search and Q&A, negotiation brief, scenarios. Made-up inputs or public data."""
+import io, json, os
+os.environ["CC_PASSWORD"] = "pw"
+import pytest
+from fastapi.testclient import TestClient
+import app as web
+from contractcomps import peers, search, tracker
+from contractcomps.llm import StubLLM
+
+AUTH = ("u", "pw")
+c = TestClient(web.app)
+
+
+@pytest.fixture(autouse=True)
+def data(tmp_path, monkeypatch):
+    monkeypatch.setenv("CC_DATA", str(tmp_path))
+    yield tmp_path
+
+
+def test_peer_group_saved_and_offered():
+    r = c.post("/peers", data={"name": "Valley peers", "c": ["Lane CC", "Rogue CC"], "back": "/?c=Lane+CC&c=Rogue+CC"},
+               auth=AUTH, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"].startswith("/?c=")
+    assert peers.load() == {"Valley peers": ["Lane CC", "Rogue CC"]}
+    html = c.get("/", auth=AUTH).text
+    assert "Valley peers" in html and "c=Lane+CC&amp;c=Rogue+CC" in html.replace("%20", "+")
+    assert "Unknown college" in c.post("/peers", data={"name": "x", "c": ["Nowhere CC"]}, auth=AUTH).text
+    c.post("/peers/delete", data={"name": "Valley peers"}, auth=AUTH)
+    assert peers.load() == {}
+
+
+def test_back_link_stays_on_site():
+    assert web._safe_back("//evil.example") == "/peers" and web._safe_back("https://x") == "/peers"
+
+
+def test_watch_flags_new_changed_and_page_links():
+    files = {"https://a/x.pdf": b"%PDF one", "https://a/contracts": b'<a href="y.pdf">new</a><a href="/z.html">no</a>'}
+    fetch = lambda u: files[u] if u in files else (_ for _ in ()).throw(OSError("down"))
+    manifest = [{"college": "A CC", "unit": "Faculty 2024-2027", "url": "https://a/x.pdf"}]
+    state, ev = tracker.watch(manifest, [{"college": "A CC", "page_url": "https://a/contracts"}], fetch, {}, "2026-12-01")
+    assert [(e["kind"], e["url"]) for e in ev] == [("new", "https://a/x.pdf"), ("unreachable", "https://a/y.pdf")]
+    files["https://a/x.pdf"], files["https://a/y.pdf"] = b"%PDF two", b"%PDF new"
+    state, ev = tracker.watch(manifest, [{"college": "A CC", "page_url": "https://a/contracts"}], fetch, state, "2026-12-08")
+    assert sorted(e["kind"] for e in ev) == ["changed", "new"]
+    assert state["https://a/x.pdf"]["first_seen"] == "2026-12-01" and state["https://a/x.pdf"]["last_changed"] == "2026-12-08"
+    assert [a["url"] for a in tracker.alerts(state, "2026-12-05", {"A CC"})] == ["https://a/x.pdf", "https://a/y.pdf"]
+    assert tracker.alerts(state, "2026-12-08") == [] and tracker.alerts(state, "", {"B CC"}) == []
+
+
+def test_term_and_expiry():
+    import datetime
+    assert tracker.term("Faculty (LCCEA) 2025-2029") == (2025, 2029) and tracker.term("Classified") is None
+    d = datetime.date(2026, 12, 13)
+    assert tracker.expiry(2026, d) == "expired" and tracker.expiry(2027, d) == "soon" and tracker.expiry(2029, d) == ""
+
+
+def test_contracts_page_and_alert_banner():
+    tracker.save_state({"u": {"url": "https://x/y.pdf", "college": "Lane CC", "unit": "", "source": "page", "sha256": "1",
+                              "bytes": "1", "first_seen": "2026-12-01", "last_changed": "2026-12-01", "last_checked": "2026-12-01", "error": ""}})
+    html = c.get("/contracts", auth=AUTH).text
+    assert "Lane CC" in html and "LCCEA" in html and "2025-2029" in html and "Alerts" in html
+    assert "not in the library" in html
+    assert "New or changed contract posted" in c.get("/", auth=AUTH).text
+    c.post("/contracts/seen", auth=AUTH)
+    assert "New or changed contract posted" not in c.get("/", auth=AUTH).text
+
+
+PAGES = {"A.pdf": [{"pdf_page": 1, "printed_page": 1, "text": "Article 9 Sick Leave. Employees earn eight (8) hours of sick leave per month."},
+                   {"pdf_page": 2, "printed_page": 2, "text": "Article 10 Holidays. There are eleven paid holidays."}]}
+
+
+def test_search_needs_every_term_and_phrases():
+    assert [h["pdf_page"] for h in search.search(PAGES, "sick hours")] == [1]
+    assert search.search(PAGES, '"paid holidays"')[0]["pdf_page"] == 2
+    assert search.search(PAGES, "sick holidays") == []
+
+
+def test_answer_checked_only_when_quotes_on_page():
+    good = json.dumps({"answer": "Employees earn 8 hours a month.", "cites": [
+        {"file": "A.pdf", "pdf_page": 1, "quote": "Employees earn eight (8) hours of sick leave per month."}]})
+    r = search.ask("sick leave hours", PAGES, StubLLM([good]))
+    assert r["checked"] and r["cites"][0]["found"]
+    wrong_page = good.replace('"pdf_page": 1', '"pdf_page": 2')
+    assert not search.ask("sick leave hours", PAGES, StubLLM([wrong_page]))["checked"]
+    extra_number = good.replace("8 hours", "12 hours")
+    r = search.ask("sick leave hours", PAGES, StubLLM([extra_number]))
+    assert not r["checked"] and r["unquoted_numbers"] == ["12"]
+    assert not search.ask("nothing here at all", PAGES, StubLLM([]))["checked"]
+
+
+def test_brief_has_cites_and_separate_unchecked_section():
+    from docx import Document
+    r = c.get("/brief.docx?clause=wage_increase&home=Lane+CC", auth=AUTH)
+    assert r.status_code == 200
+    text = "\n".join(p.text for p in Document(io.BytesIO(r.content)).paragraphs)
+    cells = "\n".join(cell.text for t in Document(io.BytesIO(r.content)).tables for row in t.rows for cell in row.cells)
+    assert "Where Lane CC stands" in text and "Not yet checked" in text and "Trend" in text
+    assert "PDF page" in cells and "Rank (1 = highest)" in cells
+    assert c.get("/brief.docx?clause=nope", auth=AUTH).status_code == 404
+
+
+def test_scenarios_saved_and_costed_side_by_side():
+    assert c.post("/scenarios", data={"name": "Three", "years": "2", "raise1": "3"}, auth=AUTH, follow_redirects=False).status_code == 303
+    c.post("/scenarios", data={"name": "Lump", "years": "2", "lump": "1000"}, auth=AUTH)
+    assert "Years must be 1 to 6" in c.post("/scenarios", data={"name": "Bad", "years": "9"}, auth=AUTH).text
+    assert set(web.saved_scenarios()) == {"Three", "Lump"}
+    calls = []
+    web.analyzer.census_cost, real = (lambda p, y, lev: calls.append((y, lev)) or {
+        "years": [{"year": k, "baseline": 100.0, "scenario": 103.0, "change": 3.0, "ongoing": 3.0, "one_time": 0.0} for k in range(1, y + 1)],
+        "missing": {}, "cite": "made-up census"}), web.analyzer.census_cost
+    try:
+        web.CENSUS["t1"] = {"errors": [], "date": "2026-07-01", "fy": "2026-27", "rows": [], "used": __import__("time").time(), "warnings": []}
+        html = c.get("/scenarios?census=t1&s=Three&s=Lump", auth=AUTH).text
+    finally:
+        web.analyzer.census_cost = real
+        web.CENSUS.pop("t1", None)
+    assert "Side by side" in html and "Three: cost" in html and "Lump: cost" in html
+    assert calls[0][1]["raises"] == [{"year": 1, "pct": 3.0, "month": 7}] and calls[1][1]["lumps"][0]["amount"] == 1000.0
+    c.post("/scenarios/delete", data={"name": "Lump"}, auth=AUTH)
+    assert set(web.saved_scenarios()) == {"Three"}
+
+
+def test_spring_dated_raise_starts_the_current_fiscal_year():
+    assert web.fiscal_years("January 1, 2026") == [2025] and web.fiscal_years("July 1, 2026") == [2026]

@@ -25,6 +25,14 @@ comparator averages and Word export. It reads `extractions.csv` (rebuild with
     $env:CC_PASSWORD = "pick-a-password"
     python -m uvicorn app:app --host 127.0.0.1 --port 8000
 
+Other screens: **Peer groups** (`/peers`: name a comparator set once, pick it on any screen), **Negotiation brief**
+(Word, one topic: rank, median, gap, trend, peer table with a page cite on every value, unchecked records apart),
+**Contracts and settlements** (`/contracts`: term, checked raises, pipeline status, alerts when a peer posts a new or
+changed contract; run `python watch_contracts.py` weekly on a computer that reaches the college sites, optionally with a
+`watch_pages.csv` of college contract pages: `college,page_url`), **Search** (`/search`: every word on the page; a
+question is answered from the matching pages and each quote is checked against its page), **Scenarios**
+(`/scenarios`: saved costing inputs compared side by side on a loaded employee census).
+
 ## Repository rules
 
 Public layer only: published contracts' extracted facts and the code that reads them.

@@ -639,6 +639,29 @@ def main_record(rows, f, clause):
     return rs[0] if rs else None
 
 
+PTO_PIECES = ("holiday_days", "vacation_days", "personal_days", "closure_days")
+
+
+def paid_time_off(path=data_path("paid_time_off.csv")):
+    """Page-checked paid days off for the reference employee: {(file, ranked_as): row}. A blank piece = not found."""
+    if not Path(path).exists():
+        return {}
+    return {(r["file"], r.get("ranked_as", "")): r for r in csv.DictReader(open(path, encoding="utf-8-sig"))}
+
+
+def pto_figures(row, salary):
+    """(paid days off, effective hourly value, pieces not found). Days and hourly are None while a piece is missing:
+    a missing piece is flagged, never counted as zero. Hourly = salary / (annual hours - paid days off x hours per day)."""
+    if not row:
+        return None, None, ["no paid-time-off record"]
+    missing = [k.replace("_days", "") for k in PTO_PIECES if not (row.get(k) or "").strip()]
+    if missing:
+        return None, None, missing
+    days = sum(float(row[k]) for k in PTO_PIECES)
+    hours = float(row["annual_hours"])
+    return days, round(salary / (hours - days * hours / 260), 2), []
+
+
 def premiums(path=data_path("premiums.csv")):
     """Entered family premiums ($/month) for contracts that set a % share: {file: (monthly, source)}."""
     if not Path(path).exists():
@@ -747,7 +770,22 @@ def totalcomp(kind: str = "", c: list[str] = Query(default=[]), home: str = "", 
         warn = " ⚠ years differ" if p and h and abs(p - h) >= 2 else ""
         return f"pay {fyl(p)}<br>health {fyl(h) if h else 'not recorded'}{warn}"
 
-    head = lambda cls: (f"<tr class='cls'><th colspan='10'>{escape(cls)}</th></tr>")
+    pto = paid_time_off()
+    for f, cst, notes, unit in done:
+        g = unit.rpartition(" (")[2].rstrip(")") if " (" in unit else ""
+        row = pto.get((f, g)) or pto.get((f, ""))
+        cst["pto_days"], cst["hourly"], cst["pto_missing"] = pto_figures(row, cst["salary"])
+        if row:
+            notes.append(f"Paid days off: " + ", ".join(f"{k.replace('_days', '')} {row[k] or 'not found'}" for k in PTO_PIECES)
+                         + f"; {row['annual_hours']} standard hours a year; {row.get('basis', '')} (PDF pages {row.get('pages', '')})")
+    for k in ("pto_days", "hourly"):
+        for f, cst, _, _ in done:
+            vs = [c[k] for _, c, _, _ in done if c["peer_class"] == cst["peer_class"] and c[k] is not None]
+            cst[k + "_rank"] = f" ({1 + sum(v > cst[k] for v in vs)} of {len(vs)})" if cst[k] is not None else ""
+    pto_cell = lambda cst: (f"{cst['pto_days']:g}<span class='note'>{cst['pto_days_rank']}</span>" if cst["pto_days"] is not None
+                            else f"<span class='note'>not counted: {escape(', '.join(cst['pto_missing']))}</span>")
+    hourly_cell = lambda cst: (f"${cst['hourly']:,.2f}<span class='note'>{cst['hourly_rank']}</span>" if cst["hourly"] is not None else "–")
+    head = lambda cls: (f"<tr class='cls'><th colspan='12'>{escape(cls)}</th></tr>")
     body, last = [], None
     for f, cst, notes, unit in done:
         if cst["peer_class"] != last:
@@ -758,6 +796,7 @@ def totalcomp(kind: str = "", c: list[str] = Query(default=[]), home: str = "", 
             f"<td class='c'>{escape(contract_label(f)[0])}</td><td>{escape(unit)}</td>"
             f"<td>{money_(cst['salary'])}</td><td>{money_(cst['health'])}</td><td>{money_(cst['pers_pickup'])}</td>"
             f"<td><b>{money_(cst['total'])}</b></td><td>{cst['total'] - cst['median']:+,.0f}</td>"
+            f"<td>{pto_cell(cst)}</td><td>{hourly_cell(cst)}</td>"
             f"<td class='note'>{years(cst)}</td><td>{how(notes)}</td></tr>")
     # entry / chosen step / median / top, ranked within the same peer class
     pts = [(f, unit, cst) for f, cst, _, unit in done + partial if cst.get("points")]
@@ -797,7 +836,11 @@ each contract's latest schedule year up to {refemp.fy_label(refemp.TARGET_FY)}; 
 recorded for it. The Years column shows both, and flags a gap of two years or more. Contracts missing a piece are listed below,
 not ranked. Rank: highest = 1, within each peer class when like-for-like is on.</p>
 <table><thead><tr><th>Rank</th><th>College</th><th>Contract</th><th>Salary (median step)</th><th>Family health</th><th>PERS pickup</th>
-<th>Total</th><th>vs class median</th><th>Years</th><th>Source</th></tr></thead><tbody>{''.join(body)}</tbody></table>
+<th>Total</th><th>vs class median</th><th>Paid days off</th><th>Effective hourly</th><th>Years</th><th>Source</th></tr></thead><tbody>{''.join(body)}</tbody></table>
+<p class='note'>The total is cash only. Paid days off = holidays + vacation (at the reference employee's years of service) +
+personal days + extra paid closure days (such as paid summer days), each from a cited contract page; a contract with a piece not
+found is flagged, not counted as zero. Effective hourly = median-step salary / (standard annual hours - paid days off x hours per
+day), so more paid days off shows as a higher real rate. Both are ranked within the class.</p>
 <h3>Salary schedule: entry, median and top</h3><p class='note'>From each contract's latest schedule year: the value at each point on
 every annual schedule line, then the median across lines (the middle level of a grid). Rank in brackets, within the class.</p>
 {step_form}<table><thead><tr><th>College</th><th>Contract</th><th>Year</th>{''.join(f"<th>{names[k]}</th>" for k in cols)}</tr></thead>

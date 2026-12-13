@@ -523,7 +523,8 @@ def home(clause: str = Query("wage_increase"), payment_type: str = "", kind: str
         f'<a class="{"on" if x == clause else ""}" href="/?{qs(clause=x, payment_type="")}">'
         f'{escape(BY_KEY[x].label)}</a>' for x in xs) for sec, xs in SECTIONS.items()) + (
         f' <a href="/totalcomp?{urlencode({"kind": kind, "c": comps, "home": home}, doseq=True)}">Total compensation</a>'
-        f' <a href="/analyze">Proposal analyzer</a> · <a href="/census">Employee census</a>')
+        f' <a href="/analyze">Proposal analyzer</a> · <a href="/census">Employee census</a> · <a href="/scenarios">Scenarios</a>'
+        f' · <a href="/contracts">Contracts and settlements</a> · <a href="/search">Search</a> · <a href="/peers">Peer groups</a>')
     toggle = "".join(f'<a class="{"on" if k == kind else ""}" href="/?{qs(kind=k)}">{v}</a>' for k, v in KINDS.items())
     boxes = "".join(f'<label class="cb"><input type="checkbox" name="c" value="{escape(x)}"'
                     f'{" checked" if x in comps else ""}> {escape(x)}</label>' for x in colleges)
@@ -532,11 +533,12 @@ def home(clause: str = Query("wage_increase"), payment_type: str = "", kind: str
     home_form = (f'<form class="bar"><input type="hidden" name="clause" value="{clause}"><input type="hidden" name="kind" '
                  f'value="{escape(kind)}">{keep}<label><b>Home college</b> <select name="home" onchange="this.form.submit()">'
                  f'<option value="-">(none)</option>{homes}</select></label></form>')
-    picker = home_form + (f'<details class="panel"><summary><b>Comparators</b> ({len(comps) or "all"} selected)</summary>'
+    picker = home_form + peer_links(lambda cs: f"/?{qs(c=cs)}", comps) + (f'<details class="panel"><summary><b>Comparators</b> ({len(comps) or "all"} selected)</summary>'
               f'<form><input type="hidden" name="clause" value="{clause}"><input type="hidden" name="kind" '
               f'value="{escape(kind)}"><input type="hidden" name="home" value="{escape(home)}"><div class="grid">{boxes}</div><button class="btn">Apply</button> '
               f'<a href="/?{qs(c=[])}">Clear (all colleges)</a></form></details>')
-    bar = f'<a class="btn" href="/export.docx?{qs()}">Export to Word</a>'
+    bar = (f'<a class="btn" href="/export.docx?{qs()}">Export to Word</a> '
+           f'<a class="btn" href="/brief.docx?{qs()}">Negotiation brief (Word)</a>')
     if clause == "one_time_payment":
         opts = "".join(f'<option value="{t}"{" selected" if t == payment_type else ""}>{nice(t)}</option>'
                        for t in PAYMENT_TYPE_NOTES)
@@ -576,7 +578,7 @@ def home(clause: str = Query("wage_increase"), payment_type: str = "", kind: str
     panel = ((summary_html(averages(rows, kind, comps), kind, comps) if clause in SECTIONS["Wages"] else "")
              + topic_html(ranked, clause, mine))
     return page(BY_KEY[clause].label,
-                f"<nav class='toggle'>{toggle}</nav>{picker}{panel}"
+                f"{alert_banner()}<nav class='toggle'>{toggle}</nav>{picker}{panel}"
                 f"<nav>{nav}</nav><div class='bar'>{bar}<span class='note'>{len(shown)} records</span></div>"
                 f"{table}{gaps_html}")
 
@@ -689,7 +691,8 @@ def totalcomp(kind: str = "", c: list[str] = Query(default=[]), home: str = ""):
     gap_list = "".join(f"<li>{escape(contract_label(f)[0] + ' · ' + unit)}: {escape(notes[0])}</li>" for f, _, notes, unit in gaps)
     toggle = "".join(f'<a class="{"on" if k == kind else ""}" href="/totalcomp?{urlencode({"kind": k, "c": comps, "home": home}, doseq=True)}">{v}</a>'
                      for k, v in KINDS.items())
-    return page("Total compensation", f"""<nav class='toggle'>{toggle}</nav><p><a href="/?{urlencode({"kind": kind, "c": comps, "home": home}, doseq=True)}">Back to comparisons</a></p>
+    peer_nav = peer_links(lambda cs: f"/totalcomp?{urlencode({'kind': kind, 'c': cs, 'home': home}, doseq=True)}", comps)
+    return page("Total compensation", f"""<nav class='toggle'>{toggle}</nav>{peer_nav}<p><a href="/?{urlencode({"kind": kind, "c": comps, "home": home}, doseq=True)}">Back to comparisons</a></p>
 <div class='panel'><h2>Total compensation: reference employee</h2><p class='note'>One full-time employee at the median step of each
 contract's salary schedule, with family health coverage. Total = salary + the college's family health contribution (12 months) +
 PERS pickup. Employer PERS rates, payroll taxes and paid time off are left out: they are not contract terms. Amounts come from
@@ -1243,22 +1246,11 @@ async def analyze_census(token: str, request: Request):
         raise HTTPException(403, "Unlock costing first")
     form = await request.form()
     g = lambda k: str(form.get(k) or "").strip()
-    num = lambda k: float(g(k).replace(",", "").replace("$", "").replace("%", "")) if g(k) else None
     try:
         p = _profile(g("census"))
         if p["errors"]:
             raise ValueError("That census has errors; fix and reload it on the Employee census screen")
-        years = int(g("years") or 1)
-        if not 1 <= years <= 6:
-            raise ValueError("Years must be 1 to 6")
-        month = int(g("month") or 7)
-        raises = [{"year": y, "pct": num(f"raise{y}"), "month": month if y == int(g("raise_from") or 1) else 7}
-                  for y in range(1, years + 1) if num(f"raise{y}")]
-        lumps = [{"year": int(g("lump_year") or 1), "amount": num("lump"), "min_fte": num("lump_min_fte") or 0,
-                  "top_only": bool(g("lump_top")), "pers": g("lump_pers") != "no"}] if num("lump") else []
-        cap = {t: num(f"cap_{t}") for t in ("ee_only", "ee_spouse", "ee_children", "family") if num(f"cap_{t}") is not None}
-        levers = {"raises": raises, "lumps": lumps, "freeze": [int(x) for x in re.findall(r"\d", g("freeze"))],
-                  "health_cap": cap or None, "opt_out_monthly": num("opt_out")}
+        years, levers = _levers(g)
         rep["census_cost"] = analyzer.census_cost(p, years, levers)
         rep.pop("census_error", None)
     except (ValueError, HTTPException) as e:
@@ -1693,3 +1685,481 @@ async def library_publish(request: Request):
     (instance.data_dir() / "release.zip").write_bytes(data)
     (instance.data_dir() / "release.json").write_text(json.dumps({"date": v["date"], "files": len(v["files"])}))
     return library_page(f"Published a release dated {v['date']} with {len(v['files'])} files.")
+
+
+# ---------- saved peer groups ----------
+from contractcomps import peers
+
+
+def _safe_back(url):
+    return url if url.startswith("/") and not url.startswith("//") else "/peers"
+
+
+def peer_links(link, comps):
+    """Saved groups as one-click comparator sets, plus a form to save the current selection. link(colleges) -> URL."""
+    groups = peers.load()
+    links = " ".join(f'<a class="{"on" if sorted(cs) == sorted(comps) else ""}" href="{escape(link(cs))}">{escape(n)}</a>'
+                     for n, cs in groups.items())
+    save = ""
+    if comps:
+        keep = "".join(f'<input type="hidden" name="c" value="{escape(x)}">' for x in comps)
+        save = (f'<form method="post" action="/peers" style="display:inline">{keep}<input type="hidden" name="back" '
+                f'value="{escape(link(list(comps)))}"><input name="name" size="18" placeholder="Name this set"> '
+                f'<button class="btn">Save as peer group</button></form>')
+    return (f'<nav class="bar"><b>Peer groups:</b> {links or "<span class=note>none saved yet</span>"} {save} '
+            f'<a href="/peers">Manage</a></nav>')
+
+
+@app.get("/peers", response_class=HTMLResponse)
+def peers_page(error: str = ""):
+    colleges = sorted({r["college"] for r in load()})
+    rows = "".join(
+        f"<tr><td class='c'>{escape(n)}</td><td>{escape(', '.join(cs))}</td><td>"
+        f"<a href='/?{urlencode({'c': cs}, doseq=True)}'>Comparisons</a> · <a href='/totalcomp?{urlencode({'c': cs}, doseq=True)}'>Total comp</a>"
+        f"</td><td><form method='post' action='/peers/delete'><input type='hidden' name='name' value='{escape(n)}'>"
+        f"<button class='btn'>Delete</button></form></td></tr>" for n, cs in peers.load().items())
+    boxes = "".join(f'<label class="cb"><input type="checkbox" name="c" value="{escape(x)}"> {escape(x)}</label>' for x in colleges)
+    err = f"<p style='color:#a11'>{escape(error)}</p>" if error else ""
+    return page("Peer groups", f"""<p><a href="/">Back to comparisons</a></p><div class='panel'><h2>Saved peer groups</h2>
+<p class='note'>Name a set of comparator colleges once, then pick it on any screen; the Word exports and briefs use it too.
+Saved on this computer (peer_groups.csv in the app's data folder): college names only.</p>
+<table><thead><tr><th>Group</th><th>Colleges</th><th>Open</th><th></th></tr></thead><tbody>{rows}</tbody></table></div>
+<form class='panel' method='post' action='/peers'><h3>New group</h3>{err}<p><input name='name' size='30' placeholder='e.g. Valley faculty peers'></p>
+<div class='grid'>{boxes}</div><button class='btn'>Save group</button></form>""")
+
+
+@app.post("/peers")
+async def peers_save(request: Request):
+    form = await request.form()
+    try:
+        peers.save(form.get("name") or "", form.getlist("c"), {r["college"] for r in load()})
+    except ValueError as e:
+        return peers_page(error=str(e))
+    return RedirectResponse(_safe_back(str(form.get("back") or "/peers")), status_code=303)
+
+
+@app.post("/peers/delete")
+async def peers_delete(request: Request):
+    peers.delete(str((await request.form()).get("name") or ""))
+    return RedirectResponse("/peers", status_code=303)
+
+
+# ---------- negotiation brief (Word), one topic ----------
+
+def _doc_table(doc, headers, rows):
+    t = doc.add_table(rows=1, cols=len(headers))
+    t.style = "Table Grid"
+    for cell, h in zip(t.rows[0].cells, headers):
+        cell.text = ""
+        cell.paragraphs[0].add_run(str(h)).bold = True
+    for r in rows:
+        for cell, v in zip(t.add_row().cells, r):
+            cell.text = str(v)
+    return t
+
+
+UNCHECKED_SKIP = ("not_found", "rejected", "claude_rejected")
+
+
+@app.get("/brief.docx")
+def brief(clause: str = Query("wage_increase"), payment_type: str = "", kind: str = "",
+          c: list[str] = Query(default=[]), home: str = ""):
+    """One-topic negotiation brief: where the home college stands, the trend, the peer table with a page cite on
+    every value, and (separately) records not yet checked. Figures use checked records only."""
+    if clause not in CLAUSES:
+        raise HTTPException(404, "Unknown clause")
+    if payment_type and payment_type not in PAYMENT_TYPE_NOTES:
+        raise HTTPException(404, "Unknown payment type")
+    import datetime
+    from docx import Document
+    rows, colleges, comps = scope(kind, c)
+    if home and home != "-" and home not in colleges:
+        raise HTTPException(404, "Unknown college")
+    mine = "" if home == "-" else (home or HOME)
+    shown, missing = comparison(rows, clause, payment_type, kind, comps)
+    ranked = shown if not comps or not mine or mine in comps else comparison(rows, clause, payment_type, kind, comps + (mine,))[0]
+    group = next((n for n, cs in peers.load().items() if comps and sorted(cs) == sorted(comps)), "")
+    label = BY_KEY[clause].label + (f": {nice(payment_type)}" if payment_type else "")
+    cite = lambda r: f"{r['college']} {r['unit']}: {source_text(r)}"
+
+    doc = Document()
+    doc.add_heading(f"Negotiation brief: {label}", 0)
+    doc.add_paragraph(f"Prepared {datetime.date.today():%B %d, %Y} with ContractComps. {library_note()}.")
+    doc.add_paragraph(f"Employee type: {KINDS[kind]}. Peers: "
+                      + (f"{group} ({', '.join(comps)})" if group else ", ".join(comps) or "all colleges in the library")
+                      + f". Home college: {mine or 'none chosen'}.")
+    doc.add_paragraph("Every figure below comes from checked records only (machine-checked, accepted on review, "
+                      "Claude-reviewed where that label is on, or a published source), and each value carries its PDF page and "
+                      "printed page. Records not yet checked are listed separately at the end and are not used in any figure.")
+
+    doc.add_heading(f"Where {mine or 'the home college'} stands", 1)
+    stand = []
+    for name, vals in metrics(ranked, clause):
+        nums = sorted((n for _, n in vals), reverse=True)
+        med, avg = statistics.median(nums), sum(nums) / len(nums)
+        rank = lambda n: 1 + sum(x > n for x in nums)
+        mine_vals = [(r, n) for r, n in vals if r["college"] == mine]
+        for r, n in mine_vals or [(None, None)]:
+            stand.append([name, "–" if r is None else f"{n:g} ({r['unit']}, {r['group']}; {source_text(r)})",
+                          "–" if r is None else f"{rank(n)} of {len(nums)}", f"{med:g}", f"{avg:.2f}",
+                          f"{nums[-1]:g} to {nums[0]:g}", "–" if r is None else f"{n - med:+g}", len(nums)])
+    if stand:
+        _doc_table(doc, ["Figure", f"{mine or 'Home'} value and cite", "Rank (1 = highest)", "Peer median", "Peer average",
+                         "Range", "Gap vs median", "Records"], stand)
+        doc.add_paragraph("Median, average, range and rank are computed from the records in the peer table below; each record's "
+                          "page is cited there. Only single plain numbers in the field's own unit are counted.")
+    else:
+        doc.add_paragraph("No figure on this topic is a single plain number in two or more checked records, so nothing is "
+                          "ranked; compare the language in the peer table.")
+
+    if clause in SECTIONS["Wages"]:
+        doc.add_heading("Trend: peer wage increases by fiscal year", 1)
+        a = averages(rows, kind, comps)
+        if a["wages"]:
+            _doc_table(doc, ["Fiscal year", "Peer average", "Range", "Records"],
+                       [[fy(y), f"{v['avg']:.2f}%", f"{v['min']:g}% to {v['max']:g}%", v["n"]] for y, v in a["wages"].items()])
+        mine_w = [(r, pct_by_year(r["fields"])) for r in rows if r["college"] == mine and r["clause"] == "wage_increase"
+                  and r["final"] in SHOWN and in_scope(r, kind)]
+        for r, by in mine_w:
+            if by:
+                doc.add_paragraph(f"{mine} {r['unit']} ({r['group']}): " + ", ".join(f"{fy(y)} {p:g}%" for y, p in sorted(by.items()))
+                                  + f". Source: {source_text(r)}.", style="List Bullet")
+        if a["wages_skipped"]:
+            doc.add_paragraph("Not averaged (CPI-linked, formula or flat-dollar terms): " + "; ".join(
+                f"{r['college']} {r['unit']} ({r['group']}): {show(r['fields'].get('amount'))} [{source_text(r)}]"
+                for r in a["wages_skipped"]))
+        doc.add_paragraph("Averages are of each checked record's plain fixed raise per fiscal year (July to June); the "
+                          "records and their pages are on the Wage increase screen and in the table below.")
+
+    doc.add_heading("Peer table", 1)
+    keys = field_keys(clause)
+    _doc_table(doc, ["College", "Unit / group"] + ([("Payment type")] if clause == "one_time_payment" else [])
+               + [nice(k) for k in keys] + ["Source (PDF page, printed page)", "Status"],
+               [[r["college"], f"{r['unit']} ({r['group']})"] + ([nice(r["payment_type"] or "other")] if clause == "one_time_payment" else [])
+                + [show(r["fields"].get(k)) for k in keys] + [source_text(r), status_text(r)] for r in ranked])
+    for r in ranked:
+        p = doc.add_paragraph(style="Intense Quote")
+        p.add_run(f"{cite(r)}. ").bold = True
+        p.add_run(r["quote"])
+
+    pending = [r for r in rows if r["clause"] == clause and in_scope(r, kind, comps) and r["final"] not in SHOWN
+               and r["final"] not in UNCHECKED_SKIP and (not payment_type or r["payment_type"] == payment_type)]
+    doc.add_heading("Not yet checked (not used in any figure)", 1)
+    if pending:
+        doc.add_paragraph("These readings have not passed the checks or a review. Do not rely on them at the table "
+                          "until they are checked against the page.")
+        _doc_table(doc, ["College", "Unit / group"] + [nice(k) for k in keys] + ["Page as read", "Why not checked"],
+                   [[r["college"], f"{r['unit']} ({r['group']})"] + [show(r["fields"].get(k)) for k in keys]
+                    + [f"PDF page {r['pdf_page'] or r.get('model_page') or '?'}", r.get("problems") or r["final"]] for r in pending])
+    else:
+        doc.add_paragraph("None.")
+    if missing:
+        doc.add_heading("No checked record on this topic", 1)
+        for f in missing:
+            doc.add_paragraph(" · ".join(contract_label(f)), style="List Bullet")
+    buf = io.BytesIO(); doc.save(buf)
+    return Response(buf.getvalue(), media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    headers={"Content-Disposition": f'attachment; filename="Brief_{clause}{"_" + payment_type if payment_type else ""}.docx"'})
+
+
+# ---------- settlement tracker and per-contract status ----------
+from contractcomps import tracker
+from collect import slug as contract_file
+
+
+def _manifest():
+    return list(csv.DictReader(open(HERE / "manifest.csv", encoding="utf-8"))) if (HERE / "manifest.csv").exists() else []
+
+
+def _seen_path():
+    return instance.data_dir() / "alerts_seen.txt"
+
+
+def _seen():
+    return _seen_path().read_text().strip() if _seen_path().exists() else ""
+
+
+def _peer_colleges():
+    groups = peers.load()
+    return set().union(*groups.values()) if groups else None
+
+
+def alert_banner():
+    new = tracker.alerts(tracker.load_state(), _seen(), _peer_colleges())
+    if not new:
+        return ""
+    who = ", ".join(sorted({a["college"] for a in new}))
+    return (f"<p class='panel' style='border-color:#c88a00'><b>New or changed contract posted:</b> {escape(who)}. "
+            f"Not yet extracted or checked. <a href='/contracts'>See the tracker</a></p>")
+
+
+def contract_status(m, rows, state, today=None):
+    """One tracker line for a manifest contract."""
+    f = contract_file(m["college"], m["unit"]) + ".pdf"
+    mine = [r for r in rows if r["file"] == f]
+    t = tracker.term(m["unit"]) or tracker.term(f.replace("_", " "))
+    counts = {}
+    for r in mine:
+        k = "checked" if r["final"] in SHOWN else ("not found" if r["final"] == "not_found" else
+                                                   "rejected" if r["final"] in ("rejected", "claude_rejected") else "needs review")
+        counts[k] = counts.get(k, 0) + 1
+    pdf_here = (HERE / "pdfs" / f).is_file()
+    if mine:
+        stage = "Extracted: " + ", ".join(f"{v} {k}" for k, v in sorted(counts.items()))
+    else:
+        stage = "Collected, not yet extracted" if pdf_here else "Listed, not collected on this computer"
+    w = state.get(m["url"])
+    if w and w["last_changed"] > w["first_seen"]:
+        stage = f"New version posted {w['last_changed']}: re-collect, re-extract and re-check. Before that: " + stage
+    raises = {}
+    for r in mine:
+        if r["clause"] == "wage_increase" and r["final"] in SHOWN:
+            for y, p in (pct_by_year(r["fields"]) or {}).items():
+                raises.setdefault(y, set()).add(f"{p:g}%")
+    shown = lambda cl: [r for r in mine if r["clause"] == cl and r["final"] in SHOWN]
+    return {"file": f, "college": m["college"], "unit": m["unit"], "url": m["url"], "term": t,
+            "expiry": tracker.expiry(t[1], today) if t else "", "stage": stage, "counts": counts,
+            "raises": {y: sorted(v) for y, v in sorted(raises.items())}, "lumps": len(shown("one_time_payment")),
+            "reopener": bool(shown("reopener")), "watch": w}
+
+
+@app.get("/contracts", response_class=HTMLResponse)
+def contracts_page(kind: str = ""):
+    if kind not in KINDS:
+        raise HTTPException(404, "Unknown employee type")
+    rows, state = load(), tracker.load_state()
+    peer_set = _peer_colleges()
+    lines = [contract_status(m, rows, state) for m in _manifest()]
+    lines = [x for x in lines if not kind or unit_type(x["file"]) == kind]
+    new = tracker.alerts(state, _seen(), peer_set)
+    alerts = "".join(f"<li><b>{escape(a['college'])}</b> {escape(a['unit'] or '(found on the college page)')}: "
+                     f"{'new' if a['first_seen'] == a['last_changed'] else 'changed'} {escape(a['last_changed'])} · "
+                     f"<a href='{escape(a['url'])}' target='_blank'>open</a></li>" for a in new)
+    alert_html = (f"<div class='panel'><h2>Alerts</h2><p class='note'>New or changed PDFs since you last cleared alerts"
+                  f"{' (colleges in your peer groups)' if peer_set else ''}. Found only: nothing from them is shown as a figure "
+                  f"until it is extracted and checked.</p><ul>{alerts}</ul><form method='post' action='/contracts/seen'>"
+                  f"<button class='btn'>Clear alerts</button></form></div>" if new else "")
+    extra = [s for s in state.values() if s["source"] == "page" and s["url"] not in {m["url"] for m in _manifest()}]
+    extra_html = ("<h3>PDFs found on college contract pages, not in the library</h3><ul>" + "".join(
+        f"<li>{escape(s['college'])}: <a href='{escape(s['url'])}' target='_blank'>{escape(s['url'].rsplit('/', 1)[-1])}</a> "
+        f"(first seen {escape(s['first_seen'])}). Add it to manifest.csv if it is a contract.</li>" for s in extra) + "</ul>"
+        if extra else "")
+    body = []
+    for x in sorted(lines, key=lambda x: (x["term"][1] if x["term"] else 9999, x["college"])):
+        term = f"{x['term'][0]}-{x['term'][1]}" if x["term"] else "–"
+        exp = {"expired": "<span class='tag'>expired</span>", "soon": "<span class='tag'>ends within 12 months</span>"}.get(x["expiry"], "")
+        raises = "; ".join(f"{fy(y)} {', '.join(v)}" for y, v in x["raises"].items()) or "<span class='note'>no checked plain % raise</span>"
+        watch = (f"checked {escape(x['watch']['last_checked'])}" + (f", unreachable ({escape(x['watch']['error'])})" if x["watch"]["error"] else "")
+                 if x["watch"] else "<span class='note'>not watched yet</span>")
+        body.append(f"<tr{' class=home' if x['college'] == HOME else ''}><td class='c'>{escape(x['college'])}</td><td>{escape(x['unit'])}</td>"
+                    f"<td>{term} {exp}</td><td>{escape(x['stage'])}</td><td>{raises}</td><td>{x['lumps'] or '–'}</td>"
+                    f"<td>{'yes' if x['reopener'] else '–'}</td><td>{watch} · <a href='{escape(x['url'])}' target='_blank'>source</a></td></tr>")
+    toggle = "".join(f'<a class="{"on" if k == kind else ""}" href="/contracts?kind={k}">{v}</a>' for k, v in KINDS.items())
+    return page("Contracts", f"""<p><a href="/">Back to comparisons</a></p><nav class='toggle'>{toggle}</nav>{alert_html}
+<div class='panel'><h2>Contracts: settlements and status</h2><p class='note'>One line per contract in the library. Term is read from the
+contract's name (July to June years); "–" means the name gives none. Raises, one-time payments and reopeners count checked records only.
+Status: where the contract is in collect, extract and check. The watch column is updated by <code>python watch_contracts.py</code>
+on a computer that can reach the college websites.</p><table><thead><tr><th>College</th><th>Contract</th><th>Term</th><th>Status</th>
+<th>Checked raises</th><th>One-time payments</th><th>Reopener</th><th>Watch</th></tr></thead><tbody>{''.join(body)}</tbody></table>
+{extra_html}</div>""")
+
+
+@app.post("/contracts/seen")
+def contracts_seen():
+    import datetime
+    _seen_path().write_text(datetime.date.today().isoformat())
+    return RedirectResponse("/contracts", status_code=303)
+
+
+# ---------- full-text search and page-cited questions ----------
+from contractcomps import search as fts
+
+
+def _all_pages():
+    return {f: contract_pages(f) for f in contracts_here(load())}
+
+
+def _search_form(q):
+    return (f"<form class='bar' method='get' action='/search'><input name='q' size='60' value='{escape(q)}' "
+            f"placeholder='e.g. \"stop loss\" or bumping seniority'><button class='btn'>Search</button></form>"
+            f"<form class='bar' method='post' action='/search/ask'><input type='hidden' name='q' value='{escape(q)}'>"
+            f"<button class='btn'{' disabled' if not q else ''}>Ask a question about these pages</button>"
+            f"<span class='note'>Uses this copy's AI model (a paid call, counted against the monthly cap).</span></form>")
+
+
+def _hits_html(hits, q):
+    pat = re.compile("|".join(re.escape(escape(t)) for t in fts.terms(q)), re.I) if fts.terms(q) else None
+    mark = lambda s: pat.sub(lambda m: f"<ins>{m.group(0)}</ins>", escape(s)) if pat else escape(s)
+    return "".join(f"<tr><td class='c'>{escape(contract_label(h['file'])[0])}</td><td>{escape(contract_label(h['file'])[1])}</td>"
+                   f"<td><a href='/pdf/{escape(h['file'])}#page={h['pdf_page']}' target='_blank'>PDF page {h['pdf_page']}</a>, printed page "
+                   f"{escape(str(h['printed_page'] or 'none'))}</td><td class='note'>…{mark(h['snippet'])}…</td></tr>" for h in hits)
+
+
+@app.get("/search", response_class=HTMLResponse)
+def search_page(q: str = ""):
+    pages = _all_pages() if q else {}
+    note = "" if q and pages else ("<p class='note'>No contract PDFs on this computer (pdfs/ folder): run collect.py first.</p>"
+                                   if q else "<p class='note'>Every word must be on the page; put a phrase in quotes.</p>")
+    hits = fts.search(pages, q) if pages else []
+    table = (f"<p>{len(hits)} pages{' (first 50)' if len(hits) == 50 else ''}.</p><table><thead><tr><th>College</th><th>Contract</th>"
+             f"<th>Page</th><th>Text</th></tr></thead><tbody>{_hits_html(hits, q)}</tbody></table>" if q and pages else "")
+    return page("Search", f"<p><a href='/'>Back to comparisons</a></p><div class='panel'><h2>Search the contracts</h2>"
+                          f"{_search_form(q)}{note}</div>{table}")
+
+
+@app.post("/search/ask", response_class=HTMLResponse)
+async def search_ask(request: Request):
+    q = str((await request.form()).get("q") or "").strip()[:500]
+    if not q:
+        return RedirectResponse("/search", status_code=303)
+    pages = _all_pages()
+    try:
+        res = fts.ask(q, pages, instance.get_llm("search_qa", stub=LLM))
+    except instance.CapReached as e:
+        return page("Search", f"<p><a href='/search?{urlencode({'q': q})}'>Back</a></p><p class='panel'>{escape(str(e))}</p>")
+    label = ("<p class='ok'><b>Quotes checked:</b> every quote below was found on its cited page, and every number in the answer "
+             "is in one of them. The answer's wording is the model's: read the quotes.</p>" if res["checked"] else
+             "<p style='color:#a11'><b>Unverified answer:</b> "
+             + ("no quote backs it" if not res["cites"] else "a quote was not found on its cited page"
+                if not all(x["found"] for x in res["cites"]) else
+                f"these numbers are not in any checked quote: {', '.join(res['unquoted_numbers'])}")
+             + ". Do not rely on it without reading the pages.</p>")
+    cites = "".join(
+        f"<li><b>{escape(' · '.join(contract_label(x['file'])))}</b>, <a href='/pdf/{escape(x['file'])}#page={x['pdf_page']}' target='_blank'>"
+        f"PDF page {x['pdf_page']}</a>, printed page {escape(str(x['printed_page'] or 'none'))}: "
+        f"<span class='{'ok' if x['found'] else 'acc'}'>{'quote found on this page' if x['found'] else 'NOT found on this page'}</span>"
+        f"<blockquote>{escape(x['quote'])}</blockquote></li>" for x in res["cites"])
+    return page("Search", f"""<p><a href='/search?{urlencode({'q': q})}'>Back to the search results</a></p><div class='panel'>
+<h2>{escape(q)}</h2>{label}<p>{escape(res['answer'])}</p><h3>Cited pages</h3><ul>{cites or '<li>none</li>'}</ul>
+<p class='note'>Answered from the {res['pages_sent']} best-matching pages only.</p></div>""")
+
+
+# ---------- costing scenarios side by side ----------
+
+def _levers(g):
+    """(years, levers) from scenario form fields; g(name) -> str. Raises ValueError on bad input."""
+    num = lambda k: float(g(k).replace(",", "").replace("$", "").replace("%", "")) if g(k) else None
+    years = int(g("years") or 1)
+    if not 1 <= years <= 6:
+        raise ValueError("Years must be 1 to 6")
+    month = int(g("month") or 7)
+    raises = [{"year": y, "pct": num(f"raise{y}"), "month": month if y == int(g("raise_from") or 1) else 7}
+              for y in range(1, years + 1) if num(f"raise{y}")]
+    lumps = [{"year": int(g("lump_year") or 1), "amount": num("lump"), "min_fte": num("lump_min_fte") or 0,
+              "top_only": bool(g("lump_top")), "pers": g("lump_pers") != "no"}] if num("lump") else []
+    cap = {t: num(f"cap_{t}") for t in ("ee_only", "ee_spouse", "ee_children", "family") if num(f"cap_{t}") is not None}
+    return years, {"raises": raises, "lumps": lumps, "freeze": [int(x) for x in re.findall(r"\d", g("freeze"))],
+                   "health_cap": cap or None, "opt_out_monthly": num("opt_out")}
+
+
+LEVER_FIELDS = ["years", "raise1", "raise2", "raise3", "raise4", "raise5", "raise6", "raise_from", "month", "lump", "lump_year",
+                "lump_min_fte", "lump_top", "lump_pers", "freeze", "cap_ee_only", "cap_ee_spouse", "cap_ee_children",
+                "cap_family", "opt_out"]
+
+
+def _scen_path():
+    return instance.data_dir() / "scenarios.json"
+
+
+def saved_scenarios():
+    return json.loads(_scen_path().read_text(encoding="utf-8")) if _scen_path().exists() else {}
+
+
+def side_by_side(p, picked):
+    """{name: census_cost result} for each picked saved scenario."""
+    out = {}
+    for name, inputs in picked.items():
+        years, levers = _levers(lambda k: str(inputs.get(k, "")).strip())
+        out[name] = analyzer.census_cost(p, years, levers)
+    return out
+
+
+@app.get("/scenarios", response_class=HTMLResponse)
+def scenarios_page(request: Request, census: str = "", s: list[str] = Query(default=[]), error: str = ""):
+    if not _unlocked(request):
+        return page("Scenarios", "<p><a href='/'>Back</a></p><p class='panel'>Costing is locked. <a href='/census'>Unlock it on the "
+                                 "Employee census screen</a>.</p>")
+    saved = saved_scenarios()
+    ready = {cid: p for cid, p in CENSUS.items() if not p["errors"]}
+    err = f"<p class='panel' style='color:#a11'>{escape(error)}</p>" if error else ""
+    result = ""
+    if census and s:
+        try:
+            p = _profile(census)
+            res = side_by_side(p, {n: saved[n] for n in s if n in saved})
+        except (ValueError, HTTPException) as e:
+            res, err = {}, err + f"<p class='panel' style='color:#a11'>{escape(getattr(e, 'detail', None) or str(e))}</p>"
+        if res:
+            years = max(len(r["years"]) for r in res.values())
+            base = {y["year"]: y["baseline"] for r in res.values() for y in r["years"]}
+            head = "".join(f"<th>{escape(n)}: cost</th><th>change</th>" for n in res)
+            cell = lambda r, y: next((f"<td>${x['scenario']:,.0f}</td><td>{x['change']:+,.0f}</td>" for x in r["years"]
+                                      if x["year"] == y), "<td>–</td><td>–</td>")
+            body = "".join(f"<tr><td>Year {y}</td><td>${base[y]:,.0f}</td>{''.join(cell(r, y) for r in res.values())}</tr>"
+                           for y in range(1, years + 1))
+            tot = lambda r, k: sum(x[k] for x in r["years"])
+            body += ("<tr><td><b>All years</b></td><td></td>" + "".join(
+                f"<td colspan=2><b>{tot(r, 'change'):+,.0f}</b> (one-time {tot(r, 'one_time'):+,.0f}; ongoing in last year "
+                f"{r['years'][-1]['ongoing']:+,.0f})</td>" for r in res.values()) + "</tr>")
+            notes = "".join(f"<li><b>{escape(n)}</b>: {escape(r['cite'])}" + (f". Not costed (inputs missing): "
+                            f"{escape(', '.join(f'{k} x{v}' for k, v in r['missing'].items()))}" if r["missing"] else "") + "</li>"
+                            for n, r in res.items())
+            result = (f"<div class='panel'><h2>Side by side</h2><p class='note'>Totals only; nothing per employee. Baseline = steps "
+                      f"as usual under current terms. Change = scenario minus baseline, including one-time payments.</p>"
+                      f"<table><thead><tr><th>Year</th><th>Baseline</th>{head}</tr></thead><tbody>{body}</tbody></table>"
+                      f"<ul class='note'>{notes}</ul></div>")
+    copts = "".join(f"<option value='{cid}'{' selected' if cid == census else ''}>As of {escape(p['date'])} ({escape(p['fy'])}), "
+                    f"{len(p['rows'])} rows</option>" for cid, p in ready.items())
+    boxes = "".join(f"<label class='cb'><input type='checkbox' name='s' value='{escape(n)}'{' checked' if n in s else ''}> {escape(n)}</label>"
+                    for n in saved)
+    listing = "".join(f"<tr><td class='c'>{escape(n)}</td><td class='note'>{escape(analyzer.describe(_levers(lambda k: str(v.get(k, '')).strip())[1], int(v.get('years') or 1)))}</td>"
+                      f"<td><form method='post' action='/scenarios/delete'><input type='hidden' name='name' value='{escape(n)}'>"
+                      f"<button class='btn'>Delete</button></form></td></tr>" for n, v in saved.items())
+    run = (f"<form class='panel' method='get' action='/scenarios'><h2>Compare</h2><p>Census <select name='census'>{copts}</select></p>"
+           f"<div class='grid'>{boxes}</div><button class='btn'>Cost side by side</button></form>" if ready and saved else
+           "<p class='panel'>" + ("No employee census is loaded: <a href='/census'>load one</a>. " if not ready else "")
+           + ("Save a scenario below to compare." if not saved else "") + "</p>")
+    month_opts = "".join(f"<option value='{(k + 6) % 12 + 1}'>{m}</option>" for k, m in enumerate(MONTHS))
+    raise_inputs = " ".join(f"year {y} <input name='raise{y}' size='4'>%" for y in range(1, 7))
+    return page("Scenarios", f"""<p><a href="/">Back to comparisons</a> · <a href="/census">Employee census</a></p>{err}{run}{result}
+<div class='panel'><h2>Saved scenarios</h2><p class='note'>A scenario is a set of inputs (raises, a lump sum, step freeze, health caps),
+not employee data. Saved on this computer only (scenarios.json in the app's data folder), never in the repository.</p>
+<table><thead><tr><th>Name</th><th>Inputs</th><th></th></tr></thead><tbody>{listing}</tbody></table></div>
+<form class='panel' method='post' action='/scenarios'><h3>New scenario</h3>
+<p>Name <input name='name' size='30' placeholder='e.g. 3% / 3% with $1,000 ratification'> years <input name='years' size='2' value='3'></p>
+<p>Raise: {raise_inputs} · first raise starts in year <input name='raise_from' size='2' value='1'> month <select name='month'>{month_opts}</select></p>
+<p>Lump sum $<input name='lump' size='7'> in year <input name='lump_year' size='2' value='1'> minimum FTE <input name='lump_min_fte' size='4'>
+<label><input type='checkbox' name='lump_top' value='1'> top step only</label> PERS-subject <select name='lump_pers'><option value='yes'>yes</option>
+<option value='no'>no</option></select></p>
+<p>No step movement in year(s) <input name='freeze' size='6' placeholder='e.g. 2'> · employer health cap $/month: employee
+<input name='cap_ee_only' size='5'> +spouse <input name='cap_ee_spouse' size='5'> +children <input name='cap_ee_children' size='5'>
+family <input name='cap_family' size='5'> · opt-out $/month <input name='opt_out' size='5'></p><button class='btn'>Save scenario</button></form>""")
+
+
+@app.post("/scenarios")
+async def scenarios_save(request: Request):
+    if not _unlocked(request):
+        raise HTTPException(403, "Unlock costing first")
+    form = await request.form()
+    g = lambda k: str(form.get(k) or "").strip()
+    name = " ".join(g("name").split())[:60]
+    try:
+        if not name:
+            raise ValueError("Give the scenario a name")
+        _levers(g)
+    except ValueError as e:
+        return scenarios_page(request, s=[], error=str(e))
+    saved = saved_scenarios()
+    saved[name] = {k: g(k) for k in LEVER_FIELDS if g(k)}
+    _scen_path().write_text(json.dumps(saved, indent=1), encoding="utf-8")
+    return RedirectResponse("/scenarios", status_code=303)
+
+
+@app.post("/scenarios/delete")
+async def scenarios_delete(request: Request):
+    if not _unlocked(request):
+        raise HTTPException(403, "Unlock costing first")
+    saved = saved_scenarios()
+    saved.pop(str((await request.form()).get("name") or ""), None)
+    _scen_path().write_text(json.dumps(saved, indent=1), encoding="utf-8")
+    return RedirectResponse("/scenarios", status_code=303)

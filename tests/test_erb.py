@@ -1,49 +1,64 @@
-import json
+"""ERB library: table parsing, text-only store, search hookup. Made-up rows shaped like the ERB's public tables."""
+import gzip, os
+os.environ["CC_PASSWORD"] = "pw"
+from fastapi.testclient import TestClient
+import app as web
 from contractcomps import erb
-
-CDM_PAGE = json.dumps({"pager": {"start": "1", "maxrecs": "3", "total": 3}, "records": [
-    {"pointer": 4999, "filetype": "pdf", "parentobject": -1, "title": "C-197 Certification",
-     "subjec": "Chemeketa Community College Chapter, OEA v. Chemeketa Community College", "date": "1974-02-25",
-     "type": "Representation/Unit Clarification"},
-    {"pointer": 229, "filetype": "pdfpage", "parentobject": "253", "title": "UP-22-05 93", "subjec": {}, "date": {}, "type": {}},
-    {"pointer": 10, "filetype": "pdf", "parentobject": -1, "title": "DR-1-95", "subjec": "X v. Y", "date": "1995-01-01",
-     "type": "Declaratory Ruling;"}]})
-
-VIEWS = """<?xml version="1.0"?><soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body>
-<GetViewCollectionResponse xmlns="http://schemas.microsoft.com/sharepoint/soap/"><GetViewCollectionResult><Views>
-<View Name="{AAA}" DisplayName="Public Arb Awards Search" /><View Name="{BBB}" DisplayName="FinalOrdersView" />
-</Views></GetViewCollectionResult></GetViewCollectionResponse></soap:Body></soap:Envelope>"""
 
 ROWS = """<?xml version="1.0"?><soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body>
 <GetListItemsResponse xmlns="http://schemas.microsoft.com/sharepoint/soap/"><GetListItemsResult>
-<listitems xmlns:rs="urn:schemas-microsoft-com:rowset" xmlns:z="#RowsetSchema"><rs:data ItemCount="2" ListItemCollectionPositionNext="Paged=TRUE&amp;p_ID=2">
-<z:row ows_ID="1" ows_Employer="Lane Community College" ows_Topic=";#Grievance Arbitration;#" ows_FileRef="1;#erb/Documents/Grv-Lane.pdf" />
-<z:row ows_ID="2" ows_Employer="Linn County" ows_FileRef="2;#erb/Documents/Grv-Linn.pdf" />
+<listitems xmlns:rs="urn:schemas-microsoft-com:rowset" xmlns:z="#RowsetSchema"><rs:data ItemCount="2">
+<z:row ows_ID="6847" ows_Title="AA-001-26 Board Order" ows_Date_x0020_Issued="2026-11-30 00:00:00"
+ ows_Complainant_x002f_Petitioner_x002f_Appellant="Lincoln County" ows_Respondent_x0028_s_x0029_="Lincoln County Employees Association"
+ ows_Case_x0020_Type=";#Other;#" ows_Key_x0020_Words=";#Scope of bargaining;#" ows_Keywords_x0020_B_x002d_D=";#Duty to bargain;#"
+ ows_FileRef="6847;#erb/Documents/AA-001-26.pdf" />
+<z:row ows_ID="6858" ows_Title="Blair Grv Award" ows_Date_x0020_Issued="2026-12-04 00:00:00" ows_Employer="Lane Community College"
+ ows_Labor_x0020_Organization="LCCEA" ows_Topic=";#Arbitration;#Grievance Arbitration;#" ows_Prevailing_x0020_Party="N/A"
+ ows_Arbitrator="https://www.oregon.gov/erb/Documents/BLAIR.pdf, BLAIR*"
+ ows_FileRef="6858;#erb/Documents/Grv-MCSO-MCCDA(Suspension12.4.26)Blair_Redacted-LO.pdf" />
 </rs:data></listitems></GetListItemsResult></GetListItemsResponse></soap:Body></soap:Envelope>"""
 
 
-def test_cdm_page_parse_blank_fields_and_types():
-    total, recs = erb.parse_cdm_page(CDM_PAGE)
-    assert total == 3 and recs[1]["name"] == "" and recs[2]["type"] == "Declaratory Ruling"
+def test_rows_from_the_erb_tables():
+    o, a = erb.parse_rows(ROWS)
+    order, award = erb.order_row(o), erb.award_row(a)
+    assert order["date"] == "2026-11-30" and order["case_type"] == "Other"
+    assert order["keywords"] == "Scope of bargaining; Duty to bargain" and order["path"] == "erb/Documents/AA-001-26.pdf"
+    assert award["topic"] == "Arbitration; Grievance Arbitration" and award["arbitrator"] == "BLAIR"
+    assert erb.pdf_url(award["path"]) == ("https://www.oregon.gov/erb/Documents/"
+                                          "Grv-MCSO-MCCDA%28Suspension12.4.26%29Blair_Redacted-LO.pdf")
 
 
-def test_cdm_search_maps_page_hits_to_parent():
-    assert erb.cdm_search("permissive subject", get=lambda url: CDM_PAGE) == {4999, 253, 10}
+def test_view_id_falls_back_when_the_view_list_call_fails():
+    calls = []
+
+    def get(url, data=None, headers=None):
+        calls.append(url)
+        if "Views.asmx" in url:
+            raise OSError("500")
+        assert "{F7B7981B-59A2-4B5A-BA3F-74A0229FFC83}" in data.decode()
+        return ROWS.encode()
+    assert len(erb.view_rows("awards", get)) == 2 and calls[-1].endswith("Lists.asmx")
 
 
-def test_sharepoint_views_rows_and_paging():
-    assert erb.parse_views(VIEWS)["FinalOrdersView"] == "{BBB}"
-    rows, nxt = erb.parse_rows(ROWS)
-    assert nxt == "Paged=TRUE&p_ID=2"
-    assert rows[0]["Topic"] == "Grievance Arbitration"
-    assert erb.file_url(rows[0]) == "https://www.oregon.gov/erb/Documents/Grv-Lane.pdf"
+def test_store_keeps_text_only_and_survives_a_torn_write(tmp_path):
+    path = str(tmp_path / "erb.jsonl.gz")
+    row = erb.order_row(erb.parse_rows(ROWS)[0])
+    erb.append_store(path, erb.record("orders", row, [{"pdf_page": 1, "printed_page": 1, "text": "permissive subject"}]))
+    with open(path, "ab") as f:
+        f.write(gzip.compress(b'{"kind": "orders", "id": "9", "pag')[:-8])   # a crash mid-record
+    recs = erb.read_store(path)
+    assert [r["id"] for r in recs] == ["6847"] and erb.store_ids(path) == {("orders", "6847")}
+    assert "path" not in recs[0]["meta"] and recs[0]["url"].endswith("AA-001-26.pdf")
 
 
-def test_pilot_selection():
-    _, recs = erb.parse_cdm_page(CDM_PAGE)
-    recs.append({"pointer": 7, "name": "A v. B", "date": "1985-01-01", "type": "Unfair Labor Practice"})
-    recs.append({"pointer": 8, "name": "C v. D", "date": "2004-01-01", "type": "Unfair Labor Practice"})
-    picked = erb.pilot_orders(recs, scope_hits={7, 8})
-    assert picked == {4999: "community college", 10: "declaratory ruling", 8: "scope of bargaining"}
-    rows, _ = erb.parse_rows(ROWS)
-    assert [r["ID"] for r in erb.pilot_awards(rows, "Employer")] == ["1"]
+def test_search_page_lists_erb_hits_linked_to_the_state_copy(tmp_path, monkeypatch):
+    path = tmp_path / "erb.jsonl.gz"
+    row = erb.order_row(erb.parse_rows(ROWS)[0])
+    erb.append_store(str(path), erb.record("orders", row, [{"pdf_page": 3, "printed_page": 2,
+                                                             "text": "Class size is a permissive subject of bargaining."}]))
+    monkeypatch.setattr(web, "ERB_STORE", path)
+    monkeypatch.setattr(web, "contracts_here", lambda rows: [])
+    html = TestClient(web.app).get("/search", params={"q": '"permissive subject"'}, auth=("u", "pw")).text
+    assert "ERB order" in html and "AA-001-26 Board Order" in html
+    assert "https://www.oregon.gov/erb/Documents/AA-001-26.pdf#page=3" in html

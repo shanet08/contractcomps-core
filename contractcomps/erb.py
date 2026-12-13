@@ -1,34 +1,41 @@
-"""Oregon ERB precedent library: read the public indexes of ERB orders and arbitration awards.
+"""Oregon ERB precedent library, stored as text only.
 
-Sources (all public, see docs in the Dec 8 proposal):
-  - State of Oregon Law Library CONTENTdm collection p17027coll9: every ERB order since 1969,
-    metadata plus OCR/full text via its JSON web services (robots: Crawl-Delay 1).
-  - ERB's SharePoint library /erb/Documents: the tables on Orders.aspx and ArbAwards.aspx are
-    views of it ("FinalOrdersView", "Public Arb Awards Search"), read through Lists.asmx
-    (robots.txt allows /_vti_bin/Lists.asmx).
-Parsing is kept apart from fetching so it can be tested offline."""
+Source: the ERB's own public SharePoint library /erb/Documents. The tables on oregon.gov/erb Orders.aspx
+("FinalOrdersView", 2,696 board orders) and ArbAwards.aspx ("Public Arb Awards Search", 915 awards) are views
+of it. They are read the way those pages read them: Views.asmx for the view ids, Lists.asmx GetListItems
+(robots.txt allows /_vti_bin/Lists.asmx and Views.asmx). The State Law Library copy is behind a bot check and is
+not used.
+
+Each PDF is downloaded into memory, its page text kept, and the PDF dropped: the store holds text plus a link
+to the state's copy. Parsing is kept apart from fetching so it can be tested offline."""
+import gzip
+import io
 import json
-import re
+import os
 import time
+import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from html import unescape
 
-CDM = "https://cdm17027.contentdm.oclc.org/digital/bl/dmwebservices/index.php?q="
-COLL = "p17027coll9"
 SP_WEB = "https://www.oregon.gov/erb"
 SP_LIST = "Documents"
-AWARDS_VIEW = "Public Arb Awards Search"
-ORDERS_VIEW = "FinalOrdersView"
-UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) erb-index/0.1"
+# View display name -> id, as read from Views.asmx on Dec 12 2026 (used if that call fails)
+VIEWS = {"orders": ("FinalOrdersView", "{9BE9E84B-5A22-42CE-88C4-E969CBDBDF61}"),
+         "awards": ("Public Arb Awards Search", "{F7B7981B-59A2-4B5A-BA3F-74A0229FFC83}")}
+UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) erb-index/0.2"
 SOAP_NS = "http://schemas.microsoft.com/sharepoint/soap/"
 ROW_NS = "#RowsetSchema"
+
+# Index columns (the same as the browser export of the two tables)
+ORDER_COLS = ["id", "case", "date", "complainant", "respondent", "case_type", "related_law", "oar", "keywords", "path"]
+AWARD_COLS = ["id", "title", "date", "employer", "union", "topic", "prevailing", "arbitrator", "path"]
 
 _last = [0.0]
 
 
 def fetch(url, data=None, headers=None, delay=1.0, timeout=90):
-    """GET/POST with one request per second at most (the sites' crawl delay)."""
+    """GET/POST with at most one request per second."""
     wait = _last[0] + delay - time.time()
     if wait > 0:
         time.sleep(wait)
@@ -40,137 +47,127 @@ def fetch(url, data=None, headers=None, delay=1.0, timeout=90):
         _last[0] = time.time()
 
 
-# ---------- CONTENTdm (Law Library) ----------
+# ---------- reading the ERB tables ----------
 
-def cdm_query_url(start, maxrecs=1024, search="0", fields="title!subjec!date!type!find"):
-    return f"{CDM}dmQuery/{COLL}/{search}/{fields}/nosort/{maxrecs}/{start}/1/0/0/0/0/json"
-
-
-def text_of(v):
-    return v.strip() if isinstance(v, str) else ""      # CONTENTdm returns {} for empty fields
-
-
-def parse_cdm_page(raw):
-    """dmQuery JSON -> (total, records). Records keep pointer, parent and the four ERB fields."""
-    d = json.loads(raw)
-    recs = [{"pointer": r["pointer"], "parent": r.get("parentobject", -1), "filetype": r.get("filetype", ""),
-             "case": text_of(r.get("title")), "name": text_of(r.get("subjec")),
-             "date": text_of(r.get("date")), "type": text_of(r.get("type")).strip("; \n")}
-            for r in d.get("records", [])]
-    return int(d["pager"]["total"]), recs
-
-
-def cdm_index(get=fetch):
-    """Every order in the collection (about 4,900 records in five requests)."""
-    out, start, total = [], 1, None
-    while total is None or start <= total:
-        total, recs = parse_cdm_page(get(cdm_query_url(start)))
-        if not recs:
-            break
-        out += recs
-        start += len(recs)
-    return out
-
-
-def cdm_search(phrase, get=fetch):
-    """Order pointers whose full text contains the phrase. Hits on single pages of a
-    multi-page object point at the parent order."""
-    q = f"transc^{phrase.replace(' ', '%20')}^all^and"
-    out, start, total = set(), 1, None
-    while total is None or start <= total:
-        total, recs = parse_cdm_page(get(cdm_query_url(start, search=q, fields="title")))
-        if not recs:
-            break
-        out |= {int(r["parent"]) if int(r["parent"]) > 0 else int(r["pointer"]) for r in recs}
-        start += len(recs)
-    return out
-
-
-def cdm_item_url(pointer):
-    return f"{CDM}dmGetItemInfo/{COLL}/{pointer}/json"
-
-
-def cdm_pdf_url(pointer):
-    return f"https://cdm17027.contentdm.oclc.org/digital/api/collection/{COLL}/id/{pointer}/download"
-
-
-def parse_cdm_item(raw):
-    """dmGetItemInfo JSON -> full text ('' when the item has no transcript, e.g. compound objects)."""
-    return text_of(json.loads(raw).get("transc"))
-
-
-# ---------- SharePoint (ERB website tables) ----------
-
-def soap(method, body_xml):
+def soap(service, method, body_xml, get=fetch):
     env = ('<?xml version="1.0" encoding="utf-8"?><soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">'
            f'<soap:Body><{method} xmlns="{SOAP_NS}">{body_xml}</{method}></soap:Body></soap:Envelope>')
-    return fetch(f"{SP_WEB}/_vti_bin/Lists.asmx", data=env.encode("utf-8"),
-                 headers={"Content-Type": "text/xml; charset=utf-8", "SOAPAction": f'"{SOAP_NS}{method}"'})
+    return get(f"{SP_WEB}/_vti_bin/{service}.asmx", data=env.encode("utf-8"),
+               headers={"Content-Type": "text/xml; charset=utf-8", "SOAPAction": f'"{SOAP_NS}{method}"'})
 
 
 def parse_views(raw):
-    """GetViewCollection response -> {display name: view GUID}."""
-    root = ET.fromstring(raw)
-    return {v.get("DisplayName"): v.get("Name") for v in root.iter(f"{{{SOAP_NS}}}View")}
+    """GetViewCollection response -> {display name: view id}."""
+    return {v.get("DisplayName"): v.get("Name") for v in ET.fromstring(raw).iter(f"{{{SOAP_NS}}}View")}
 
 
-def clean_value(v):
-    """SharePoint lookup/multi values look like '12;#Employer' or ';#A;#B;#'. Keep the text parts."""
+def clean(v):
+    """'12;#Employer', ';#A;#B;#' and 'string;#<a ...>' -> plain text."""
     v = unescape(v or "")
     if ";#" not in v:
-        return v.strip()
-    parts = [p for p in v.split(";#") if p and not p.isdigit()]
-    return "; ".join(p.strip() for p in parts)
+        return " ".join(v.split())
+    parts = [p for p in v.split(";#") if p and not p.isdigit() and p != "string"]
+    return "; ".join(" ".join(p.split()) for p in parts)
 
 
 def parse_rows(raw):
-    """GetListItems response -> (rows as {field: value} without the ows_ prefix, next-page token)."""
-    root = ET.fromstring(raw)
-    rows = [{k[4:]: clean_value(v) for k, v in z.attrib.items() if k.startswith("ows_")}
-            for z in root.iter(f"{{{ROW_NS}}}row")]
-    nxt = next((d.get("ListItemCollectionPositionNext") for d in root.iter("{urn:schemas-microsoft-com:rowset}data")), None)
-    return rows, nxt
+    """GetListItems response -> rows as {field: raw value} without the ows_ prefix."""
+    return [{k[4:]: v for k, v in z.attrib.items() if k.startswith("ows_")}
+            for z in ET.fromstring(raw).iter(f"{{{ROW_NS}}}row")]
 
 
-def sp_view_rows(view_name):
-    guid = parse_views(soap("GetViewCollection", f"<listName>{SP_LIST}</listName>"))[view_name]
-    rows, pos = [], None
-    while True:
-        opts = f'<queryOptions><QueryOptions><Paging ListItemCollectionPositionNext="{pos}" /></QueryOptions></queryOptions>' if pos else ""
-        page, pos = parse_rows(soap("GetListItems", f"<listName>{SP_LIST}</listName><viewName>{guid}</viewName>"
-                                                     f"<rowLimit>5000</rowLimit>{opts}"))
-        rows += page
-        if not pos:
-            return rows
+def _keywords(r):
+    keys = [k for k in r if k.startswith(("Key_x0020_Words", "Keywords_x0020_", "ORS_x0020_243"))]
+    return "; ".join(x for x in (clean(r[k]) for k in sorted(keys)) if x)
 
 
-def file_url(row):
-    """Absolute URL of the PDF behind a library row (FileRef is 'erb/Documents/x.pdf')."""
-    ref = row.get("FileRef", "")
-    return "https://www.oregon.gov/" + ref.lstrip("/") if ref else ""
+def order_row(r):
+    g = lambda k: clean(r.get(k))
+    return {"id": g("ID"), "case": g("Title"), "date": g("Date_x0020_Issued")[:10],
+            "complainant": g("Complainant_x002f_Petitioner_x002f_Appellant"), "respondent": g("Respondent_x0028_s_x0029_"),
+            "case_type": g("Case_x0020_Type"), "related_law": g("Related_x0020_Law_x002f_Rule"),
+            "oar": g("Related_x0020_Rules_x0020_OAR_x0020_Chapter_x0020_115"), "keywords": _keywords(r), "path": g("FileRef")}
 
 
-# ---------- Pilot selection ----------
+def award_row(r):
+    g = lambda k: clean(r.get(k))
+    return {"id": g("ID"), "title": g("Title"), "date": g("Date_x0020_Issued")[:10], "employer": g("Employer"),
+            "union": g("Labor_x0020_Organization"), "topic": g("Topic"), "prevailing": g("Prevailing_x0020_Party"),
+            "arbitrator": g("Arbitrator").split(",")[-1].replace("*", "").strip(), "path": g("FileRef")}
 
-SCOPE_PHRASES = ["permissive subject", "mandatory subject", "prohibited subject"]
-SCHOOL = re.compile(r"college|school", re.I)
+
+def view_rows(kind, get=fetch):
+    """Every row of the orders or awards table, as index rows."""
+    name, known = VIEWS[kind]
+    try:
+        vid = parse_views(soap("Views", "GetViewCollection", f"<listName>{SP_LIST}</listName>", get)).get(name) or known
+    except Exception:
+        vid = known
+    raw = soap("Lists", "GetListItems", f"<listName>{SP_LIST}</listName><viewName>{vid}</viewName>"
+                                       f"<rowLimit>10000</rowLimit>", get)
+    return [(order_row if kind == "orders" else award_row)(r) for r in parse_rows(raw)]
 
 
-def pilot_orders(index, scope_hits, since="1992"):
-    """Community college orders (all years), declaratory rulings (all years), and
-    scope-of-bargaining hits since 1992. Returns {pointer: reason}."""
-    out = {}
-    for r in index:
-        p = int(r["pointer"])
-        if "community college" in r["name"].lower():
-            out[p] = "community college"
-        elif "declaratory" in r["type"].lower():
-            out[p] = "declaratory ruling"
-        elif p in scope_hits and r["date"] >= since:
-            out[p] = "scope of bargaining"
+def pdf_url(path):
+    """Index path 'erb/Documents/x.pdf' -> the state's URL for it."""
+    return "https://www.oregon.gov/" + urllib.parse.quote(path.lstrip("/"))
+
+
+# ---------- text store (no PDFs kept) ----------
+
+def pdf_pages(data):
+    """PDF bytes -> [{pdf_page, printed_page, text}] without writing the PDF anywhere."""
+    from .pdftext import read_pages
+    return read_pages(io.BytesIO(data))
+
+
+def store_ids(path):
+    return {(r["kind"], r["id"]) for r in read_store(path)}
+
+
+def read_store(path):
+    """Records from the gzip JSON-lines store; a half-written last line (power cut) is skipped."""
+    if not os.path.exists(path):
+        return []
+    out = []
+    with gzip.open(path, "rt", encoding="utf-8") as f:
+        try:
+            for line in f:
+                try:
+                    out.append(json.loads(line))
+                except json.JSONDecodeError:
+                    pass
+        except EOFError:
+            pass
     return out
 
 
-def pilot_awards(rows, employer_field):
-    """Awards whose employer is a college or school."""
-    return [r for r in rows if SCHOOL.search(r.get(employer_field, ""))]
+def append_store(path, rec):
+    """One gzip member per record, so a crash loses at most the record being written."""
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    with gzip.open(path, "at", encoding="utf-8") as f:
+        f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+
+
+def record(kind, row, pages):
+    return {"kind": kind, "id": row["id"], "meta": {k: v for k, v in row.items() if k not in ("id", "path")},
+            "url": pdf_url(row["path"]), "pages": [{"pdf_page": p["pdf_page"], "printed_page": p.get("printed_page"),
+                                                    "text": p["text"]} for p in pages]}
+
+
+# ---------- search hookup ----------
+
+def key(rec):
+    return f"erb:{rec['kind']}:{rec['id']}"
+
+
+def label(rec):
+    """(source, title) for search results."""
+    m = rec["meta"]
+    if rec["kind"] == "orders":
+        return "ERB order", f"{m.get('case', '')} · {m.get('complainant', '')} v. {m.get('respondent', '')} · {m.get('date', '')}"
+    return "Arbitration award", f"{m.get('title', '')} · {m.get('employer', '')} / {m.get('union', '')} · {m.get('date', '')}"
+
+
+def pages_by_key(records):
+    return {key(r): r["pages"] for r in records}

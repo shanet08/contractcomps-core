@@ -39,7 +39,7 @@ def search(pages_by_file, query, limit=50):
     return hits[:limit]
 
 
-SYSTEM = """You answer questions about public collective bargaining agreements using ONLY the pages given.
+SYSTEM = """You answer questions about public collective bargaining agreements and Oregon ERB orders and arbitration awards using ONLY the pages given.
 Reply with JSON only: {"answer": "...", "cites": [{"file": "...", "pdf_page": N, "quote": "exact words copied from that page"}]}
 Every fact in the answer must be backed by a cite whose quote is copied word for word from the page it names.
 If the pages do not answer the question, say so in "answer" and give no cites. Do not use outside knowledge."""

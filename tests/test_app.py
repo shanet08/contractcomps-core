@@ -293,3 +293,13 @@ def test_dated_health_record_and_schedule_points():
 def test_totalcomp_page_with_like_toggle_and_step():
     for q in ("", "?like=0", "?step=5"):
         assert c.get(f"/totalcomp{q}", auth=AUTH).status_code == 200
+
+
+def test_paid_days_off_and_effective_hourly():
+    row = {"holiday_days": "13", "vacation_days": "22.5", "personal_days": "3", "closure_days": "10", "annual_hours": "2080"}
+    days, hourly, missing = web.pto_figures(row, 60000)
+    assert days == 48.5 and missing == [] and hourly == round(60000 / (2080 - 48.5 * 8), 2)
+    assert web.pto_figures(dict(row, vacation_days=""), 60000) == (None, None, ["vacation"])
+    assert web.pto_figures(dict(row, closure_days="0"), 60000)[0] == 38.5   # an explicit 0 = none in the contract
+    assert web.pto_figures(dict(row, annual_hours=""), 60000) == (48.5, None, [])
+    assert web.pto_figures(dict(row, annual_hours="1260", hours_per_day="7"), 60000)[1] == round(60000 / (1260 - 48.5 * 7), 2)

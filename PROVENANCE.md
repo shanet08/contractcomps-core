@@ -44,6 +44,7 @@ audit's public-only spec, not copied from the earlier code.
 | `extractions.csv`, `extractions.json` | public | Facts quoted from public contracts, with PDF and printed pages |
 | `reviews.csv` | public | Review decisions on quotes from public contracts |
 | `data/step_schedules_v2.csv` | public | From public contracts |
+| `data/paid_time_off.csv` | public | Paid holidays, vacation, personal and closure days and standard hours, page-checked Dec 13 2026 from the public contracts (PDF pages and key phrases per row) |
 | `data/cc_wage_increases_2026-12-05.csv` | public | Wage clauses of public contracts; PCC rows from public board items 26-069/26-070 |
 | `data/corrections.csv`, `reviews_claude.csv`, `data/schedule_fixes.csv` | public | Reviewed fixes to readings of public contracts. Dec 13 2026: the benefit and contract-topic records (Dec 9 run on public contracts, formerly data/benefits_extractions_2026-12-09.csv) moved into extractions.json/.csv, and Claude's review calls to reviews_claude.csv, where the app and run_extract.py read them |
 | `data/lane_payroll_schedules_2026-27.csv`, `data/lane_insurance_rates_2026-27.csv`, `data/premiums.csv` | public | Lane CC published 2026-27 salary schedules and benefit rate sheets (inside.lanecc.edu, open without sign-in, confirmed Dec 12 2026) |

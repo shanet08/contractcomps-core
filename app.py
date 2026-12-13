@@ -21,6 +21,11 @@ from contractcomps.taxonomy import BY_KEY, PAYMENT_TYPE_NOTES
 from contractcomps import instance, refemp
 
 HERE = Path(__file__).parent
+
+
+def data_path(name):
+    """A data file at the folder root (a local copy wins), else the repository's data/ copy."""
+    return HERE / name if (HERE / name).exists() else HERE / "data" / name
 SECTIONS = {"Wages": ["wage_increase", "step_schedule", "one_time_payment", "reopener"],
             "Benefits": ["health_insurance", "retirement", "sick_leave", "vacation", "holidays"],
             "Contract topics": ["grievance", "layoff_bumping", "evaluation"]}
@@ -72,7 +77,7 @@ def peer_class(file, group=""):
     return base + (", part-time" if PART_TIME.search(g) else "")
 
 
-def corrections(path=HERE / "corrections.csv"):
+def corrections(path=data_path("corrections.csv")):
     """Reviewed fixes to one field of a shown record: {(file, clause, group): [(field, value, note)]}."""
     out = {}
     if Path(path).exists():
@@ -81,7 +86,7 @@ def corrections(path=HERE / "corrections.csv"):
     return out
 
 
-def load(path=HERE / "extractions.csv", fixes_path=HERE / "corrections.csv", extra_path=HERE / "supplements.csv"):
+def load(path=HERE / "extractions.csv", fixes_path=data_path("corrections.csv"), extra_path=data_path("supplements.csv")):
     rows = list(csv.DictReader(open(path, encoding="utf-8-sig")))
     if Path(extra_path).exists():   # figures from a published source other than the contract PDF
         rows += [dict(r, final="sourced", source_url=r["source_url"] if r.get("source_url", "").startswith("https://") else "")
@@ -238,8 +243,8 @@ def years_to_top(file, c):
     return None
 
 
-def load_schedules(path=HERE / "step_schedules_v2.csv", extra_path=HERE / "step_schedules_extra.csv",
-                   fixes_path=HERE / "schedule_fixes.csv"):
+def load_schedules(path=data_path("step_schedules_v2.csv"), extra_path=data_path("step_schedules_extra.csv"),
+                   fixes_path=data_path("schedule_fixes.csv")):
     """Step % per contract, recomputed here from the printed step amounts written by step_schedules_v2.py,
     plus schedule lines from published non-contract sources (step_schedules_extra.csv, with source_url).
     schedule_fixes.csv holds reviewed fixes per line (file + pdf_page + text in its name): the year when only
@@ -634,7 +639,7 @@ def main_record(rows, f, clause):
     return rs[0] if rs else None
 
 
-def premiums(path=HERE / "premiums.csv"):
+def premiums(path=data_path("premiums.csv")):
     """Entered family premiums ($/month) for contracts that set a % share: {file: (monthly, source)}."""
     if not Path(path).exists():
         return {}

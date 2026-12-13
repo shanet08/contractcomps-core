@@ -96,21 +96,28 @@ def schedule_points(lines, step=None):
     """Entry, chosen step, median step and top salary of the contract's schedule in its latest year (<= TARGET_FY):
     each point is taken per unflagged annual line, then the median across lines (the middle level of a grid).
     Returns ({'year', 'entry', 'step', 'median', 'top', 'lines'}, how) or (None, why)."""
-    usable = [(int(l["year"]) if l.get("year") else line_year(l.get("schedule", "")), a) for l in lines if not l.get("flags")
-              and (a := annual(l["values"].split(";")))]
+    usable = [(int(l["year"]) if l.get("year") else line_year(l.get("schedule", "")), a, ranged(l)) for l in lines
+              if (not l.get("flags") or ranged(l)) and (a := annual(l["values"].split(";")))]
     if not usable:
         return None, "no annual schedule"
-    year = max((y for y, _ in usable if y and y <= TARGET_FY), default=None)
-    if year is None and any(y for y, _ in usable):
+    year = max((y for y, _, _ in usable if y and y <= TARGET_FY), default=None)
+    if year is None and any(y for y, _, _ in usable):
         return None, f"no schedule for {TARGET_FY}-{(TARGET_FY + 1) % 100:02d} or earlier"
-    grid = [a for y, a in usable if y == year or (year is None and y is None)]   # undated lines only when none is dated
+    rows = [(a, r) for y, a, r in usable if y == year or (year is None and y is None)]   # undated lines only when none is dated
+    grid = [a for a, _ in rows]
+    stepped = [a for a, r in rows if not r]   # range-only lines (entry and maximum) have no middle or numbered step
     mid = lambda xs: round(statistics.median(xs), 2)
-    at = [a[step - 1] for a in grid if step and len(a) >= step]
+    at = [a[step - 1] for a in stepped if step and len(a) >= step]
     full = [a for a in grid if len(a) > 1] or [[None]]   # one-value lines (a single printed step) have no entry or top
     pts = {"year": year, "entry": mid([a[0] for a in full]) if full[0][0] is not None else None,
-           "median": mid([statistics.median(a) for a in grid]), "top": mid([a[-1] for a in full]) if full[0][0] is not None else None,
+           "median": mid([statistics.median(a) for a in stepped]) if stepped else None, "top": mid([a[-1] for a in full]) if full[0][0] is not None else None,
            "step": mid(at) if at else None, "lines": len(grid)}
     return pts, f"{fy_label(year)}, median of {len(grid)} schedule line(s)"
+
+
+def ranged(line):
+    """A published pay range (entry and maximum only, no steps between), flagged 'range only' in the data."""
+    return str(line.get("flags") or "").startswith("range only")
 
 
 def fy_label(year):
@@ -121,4 +128,6 @@ def median_step_salary(lines):
     """Median-step salary of the contract's main schedule in its latest year: for each unflagged annual
     line of that year take its middle step, then the median across lines (the middle level of a grid)."""
     pts, how = schedule_points(lines)
+    if pts and pts["median"] is None:
+        return None, f"{how}: entry and maximum only, no steps, so no median step"
     return (pts["median"], f"median step, {how}") if pts else (None, how)

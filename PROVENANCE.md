@@ -43,9 +43,9 @@ audit's public-only spec, not copied from the earlier code.
 | `manifest.csv` | public | Public contract URLs |
 | `extractions.csv`, `extractions.json` | public | Facts quoted from public contracts, with PDF and printed pages |
 | `reviews.csv` | public | Review decisions on quotes from public contracts |
-| `data/benefits_extractions_2026-12-09.csv`, `data/step_schedules_v2.csv` | public | From public contracts |
+| `data/step_schedules_v2.csv` | public | From public contracts |
 | `data/cc_wage_increases_2026-12-05.csv` | public | Wage clauses of public contracts; PCC rows from public board items 26-069/26-070 |
-| `data/corrections.csv`, `data/reviews_claude_2026-12-10.csv`, `data/schedule_fixes.csv` | public | Reviewed fixes to readings of public contracts |
+| `data/corrections.csv`, `reviews_claude.csv`, `data/schedule_fixes.csv` | public | Reviewed fixes to readings of public contracts. Dec 13 2026: the benefit and contract-topic records (Dec 9 run on public contracts, formerly data/benefits_extractions_2026-12-09.csv) moved into extractions.json/.csv, and Claude's review calls to reviews_claude.csv, where the app and run_extract.py read them |
 | `data/lane_payroll_schedules_2026-27.csv`, `data/lane_insurance_rates_2026-27.csv`, `data/premiums.csv` | public | Lane CC published 2026-27 salary schedules and benefit rate sheets (inside.lanecc.edu, open without sign-in, confirmed Dec 12 2026) |
 | `data/step_schedules_extra.csv`, `data/supplements.csv` | public | Published schedules and rate sheets of Lane, PCC, COCC, Columbia Gorge, Mt. Hood and Rogue, each row with its source URL. Dec 13 2026: Rogue classified 2026-27 pay ranges (entry and maximum only, flagged "range only"); SWOCC classified 2026-27 annual lines from its public contract (Appendix A, PDF p. 40, hourly x 2,080 per Art. 8.1). Dec 13 2026: supplements rows carry a plan_year (benefit plan year of the published or contract figure, read from the source) |
 | `tests/` | public | Made-up text and numbers, or public contract data. Fixtures that copied a private workbook or real proposal names were replaced with invented values |

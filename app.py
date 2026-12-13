@@ -202,8 +202,16 @@ def stats(values):
 
 
 # Contracts where steps are not one a year: file -> (years, note citing the contract page). Fill only from the
-# contract's own step rule, with its page.
-YEARS_TO_TOP = {}
+# contract's own step rule, with its page. "by load" = steps follow hours or credits taught, not years.
+YEARS_TO_TOP = {
+    "Clackamas_CC_Full_time_faculty.pdf": (15, "3 years at Step 3, 5 at Step 2, 7 at Step 1; Art. J.2, PDF pp. 25-26"),
+    "Clackamas_CC_Associate_part_time_faculty.pdf": ("by load", "one level per 510 contact hours, level 5 at 3,060; "
+                                                     "PDF p. 25"),
+    "Mt_Hood_CC_Part_time_Faculty_and_Tutor.pdf": ("by load", "levels by accumulated ILCs (45 per level) or work "
+                                                   "hours (1,000 per level); Art. 18, PDF pp. 62-63"),
+    "Umpqua_CC_Part_time_faculty_UCCPTFA_2022_2025.pdf": ("by load", "one step per 30 ILCs or 9 terms taught, "
+                                                          "with a satisfactory evaluation; PDF p. 19"),
+}
 
 
 def years_to_top(file, c):

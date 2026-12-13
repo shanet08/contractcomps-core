@@ -29,7 +29,7 @@ audit's public-only spec, not copied from the earlier code.
 | `phase4.py` | public | Counter-option drafter runner; LCC-specific wording removed |
 | `erb_index.py` | public | Index of Oregon ERB orders and arbitration awards (public records) |
 | `exhibit.py` | public | Word/Excel exhibit export; cost-out input documented generically |
-| `app.py` | public | Web app. Removed: LCC defaults (LCCEA preselect, Lane CC fallback, real proposal name placeholder), the per-1% cost figures from a private workbook, the reviewer's years-to-top figures, LCC wording. Home college, side, pay schedules and rate sheet are settings (CC_HOME, CC_SIDE, CC_PAY_SCHEDULES, CC_RATE_SHEET) |
+| `app.py` | public | Web app. Removed: LCC defaults (LCCEA preselect, Lane CC fallback, real proposal name placeholder), the per-1% cost figures from a private workbook, the reviewer's years-to-top figures, LCC wording. Years-to-top overrides were re-derived Dec 13 2026 from each public contract's own step rule, with PDF pages. Home college, side, pay schedules and rate sheet are settings (CC_HOME, CC_SIDE, CC_PAY_SCHEDULES, CC_RATE_SHEET) |
 | `analyzer.py` | rewritten | Report pipeline kept; history and cost-out now use `contractcomps/history.py` and `contractcomps/costout.py`; risk side from CC_SIDE |
 | `contractcomps/history.py` | rewritten | Article history from document names (date, party, kind); party words configurable. Replaces a module built on a private bargaining tracker's columns |
 | `contractcomps/costout.py` | rewritten | Plain line-item cost-out (Item, Type, Cost, FTE, Reference, Notes, Previous cost). Replaces a reader built on a private cost workbook's layout |

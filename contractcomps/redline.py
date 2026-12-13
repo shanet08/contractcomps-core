@@ -1,8 +1,9 @@
 """Phase 1: redline one version of a proposal against another, word by word.
 
-Marked-up copies the bargaining teams exchange use plain formatting, not Word's
-tracked changes: struck text = deleted, highlighted text = added. marked_docx()
-reads that convention so our redline can be checked against theirs."""
+Marked-up copies mostly use plain formatting: struck text = deleted, and added text is
+highlighted, underlined or coloured (public SCCCD/SCFT 2025 proposals use red). Some also
+carry Word's tracked changes (w:ins / w:del). marked_docx() reads all of these so our
+redline can be checked against theirs."""
 import difflib
 import re
 
@@ -14,9 +15,29 @@ def words(text):
     return WORD.findall(text)
 
 
-def docx_text(path):
+W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+
+
+def _runs(path):
+    """(text, tracked_delete, struck, added) for every run of a .docx, then "\n" per paragraph. Includes runs inside
+    Word's tracked insertions and deletions, which python-docx's Paragraph.runs and .text skip."""
     import docx
-    return "\n".join(p.text for p in docx.Document(path).paragraphs)
+    from docx.text.run import Run
+    for para in docx.Document(path).paragraphs:
+        for r in para._p.iter(W + "r"):
+            anc = {a.tag for a in r.iterancestors()}
+            run = Run(r, para)
+            text = run.text + "".join(t.text or "" for t in r.iter(W + "delText"))
+            color = run.font.color.rgb if run.font.color.type else None
+            added = (W + "ins" in anc or run.font.highlight_color is not None or bool(run.font.underline)
+                     or (color is not None and str(color) != "000000"))
+            yield text, W + "del" in anc, bool(run.font.strike or run.font.double_strike), added
+        yield "\n", False, False, False
+
+
+def docx_text(path):
+    """Text of the document as it now reads: tracked insertions kept, tracked deletions left out."""
+    return "".join(t for t, tracked_del, _, _ in _runs(path) if not tracked_del).rstrip("\n")
 
 
 def read_words(path):
@@ -34,21 +55,19 @@ def read_words(path):
 def marked_docx(path):
     """(before, after, deleted, added): the word lists a marked-up copy implies, and the
     positions it marks as deleted (in before) and added (in after)."""
-    import docx
     before, after, deleted, added = [], [], set(), set()
-    for para in docx.Document(path).paragraphs:
-        for run in para.runs:
-            struck, lit = bool(run.font.strike), run.font.highlight_color is not None
-            for w in words(run.text):
-                if struck:
-                    deleted.add(len(before))
-                    before.append(w)
-                elif lit:
-                    added.add(len(after))
-                    after.append(w)
-                else:
-                    before.append(w)
-                    after.append(w)
+    for text, tracked_del, struck, lit in _runs(path):
+        struck = struck or tracked_del
+        for w in words(text):
+            if struck:
+                deleted.add(len(before))
+                before.append(w)
+            elif lit:
+                added.add(len(after))
+                after.append(w)
+            else:
+                before.append(w)
+                after.append(w)
     return before, after, deleted, added
 
 

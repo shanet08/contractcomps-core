@@ -13,3 +13,4 @@ def test_years_to_top():
     from app import years_to_top
     assert years_to_top("X.pdf", {"steps": 12}) == (11, "assumes one step a year")
     assert years_to_top("X.pdf", None) is None
+    assert years_to_top("Clackamas_CC_Full_time_faculty.pdf", {"steps": 4})[0] == 15

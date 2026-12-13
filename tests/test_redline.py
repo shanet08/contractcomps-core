@@ -57,3 +57,15 @@ def test_marked_docx_reads_colour_strike_and_tracked_changes(tmp_path):
     assert [before[i] for i in sorted(deleted)] == ["online", "Pay", "is", "$50"]
     assert [after[i] for i in sorted(added)] == ["remotely", "Pay", "is", "$60"]
     assert "$60" in rl.docx_text(f) and "$50" not in rl.docx_text(f)
+
+
+def test_public_marked_proposal():
+    """Public SCFT proposal to State Center CCD (Mar 20 2025), red = added, red struck = deleted. From
+    scccd.edu (Human Resources > Negotiations); runs only where pdfs/ holds it."""
+    f = PDFS / "scft-proposal-art-16b-pt-hrs-workld-classize-2025.03.20.docx"
+    if not f.exists():
+        pytest.skip("public marked-up proposal is not in pdfs/ on this machine")
+    marked = rl.marked_docx(f)
+    ag = rl.agreement(marked[0], marked[1], marked)
+    assert len(marked[3]) > 500                       # highlight-only reading found 6 added words
+    assert ag["deleted"] > 0.95 and ag["added"] > 0.95

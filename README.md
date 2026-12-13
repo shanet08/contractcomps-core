@@ -30,7 +30,9 @@ Other screens: **Peer groups** (`/peers`: name a comparator set once, pick it on
 **Contracts and settlements** (`/contracts`: term, checked raises, pipeline status, alerts when a peer posts a new or
 changed contract; run `python watch_contracts.py` weekly on a computer that reaches the college sites, optionally with a
 `watch_pages.csv` of college contract pages: `college,page_url`), **Search** (`/search`: every word on the page; a
-question is answered from the matching pages and each quote is checked against its page), **Scenarios**
+question is answered from the matching pages and each quote is checked against its page; Oregon ERB orders and
+arbitration awards are searched too once `python erb_index.py index` and `python erb_index.py fetch` have run: text only,
+each hit links to the state's PDF), **Scenarios**
 (`/scenarios`: saved costing inputs compared side by side on a loaded employee census).
 
 ## Repository rules

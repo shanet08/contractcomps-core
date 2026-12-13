@@ -2078,8 +2078,36 @@ def contracts_seen():
 from contractcomps import search as fts
 
 
+ERB_STORE = HERE / "erb_text" / "erb.jsonl.gz"
+_erb_cache = {}
+
+
+def _erb_records():
+    """ERB order and award texts (erb_index.py fetch), reloaded when the store changes."""
+    from contractcomps import erb
+    m = ERB_STORE.stat().st_mtime if ERB_STORE.is_file() else None
+    if _erb_cache.get("mtime") != m:
+        recs = erb.read_store(ERB_STORE) if m else []
+        _erb_cache.update(mtime=m, recs={erb.key(r): r for r in recs})
+    return _erb_cache["recs"]
+
+
 def _all_pages():
-    return {f: contract_pages(f) for f in contracts_here(load())}
+    pages = {f: contract_pages(f) for f in contracts_here(load())}
+    pages.update({k: r["pages"] for k, r in _erb_records().items()})
+    return pages
+
+
+def _src_label(f):
+    """(source, title) for a contract file or an ERB record key."""
+    from contractcomps import erb
+    rec = _erb_records().get(f) if f.startswith("erb:") else None
+    return erb.label(rec) if rec else contract_label(f)
+
+
+def _src_href(f, n):
+    rec = _erb_records().get(f) if f.startswith("erb:") else None
+    return f"{rec['url']}#page={n}" if rec else f"/pdf/{f}#page={n}"
 
 
 def _search_form(q):
@@ -2093,20 +2121,20 @@ def _search_form(q):
 def _hits_html(hits, q):
     pat = re.compile("|".join(re.escape(escape(t)) for t in fts.terms(q)), re.I) if fts.terms(q) else None
     mark = lambda s: pat.sub(lambda m: f"<ins>{m.group(0)}</ins>", escape(s)) if pat else escape(s)
-    return "".join(f"<tr><td class='c'>{escape(contract_label(h['file'])[0])}</td><td>{escape(contract_label(h['file'])[1])}</td>"
-                   f"<td><a href='/pdf/{escape(h['file'])}#page={h['pdf_page']}' target='_blank'>PDF page {h['pdf_page']}</a>, printed page "
+    return "".join(f"<tr><td class='c'>{escape(_src_label(h['file'])[0])}</td><td>{escape(_src_label(h['file'])[1])}</td>"
+                   f"<td><a href='{escape(_src_href(h['file'], h['pdf_page']))}' target='_blank'>PDF page {h['pdf_page']}</a>, printed page "
                    f"{escape(str(h['printed_page'] or 'none'))}</td><td class='note'>…{mark(h['snippet'])}…</td></tr>" for h in hits)
 
 
 @app.get("/search", response_class=HTMLResponse)
 def search_page(q: str = ""):
     pages = _all_pages() if q else {}
-    note = "" if q and pages else ("<p class='note'>No contract PDFs on this computer (pdfs/ folder): run collect.py first.</p>"
+    note = "" if q and pages else ("<p class='note'>No contract PDFs (pdfs/ folder) or ERB texts on this computer: run collect.py or erb_index.py first.</p>"
                                    if q else "<p class='note'>Every word must be on the page; put a phrase in quotes.</p>")
     hits = fts.search(pages, q) if pages else []
-    table = (f"<p>{len(hits)} pages{' (first 50)' if len(hits) == 50 else ''}.</p><table><thead><tr><th>College</th><th>Contract</th>"
+    table = (f"<p>{len(hits)} pages{' (first 50)' if len(hits) == 50 else ''}.</p><table><thead><tr><th>Source</th><th>Document</th>"
              f"<th>Page</th><th>Text</th></tr></thead><tbody>{_hits_html(hits, q)}</tbody></table>" if q and pages else "")
-    return page("Search", f"<p><a href='/'>Back to comparisons</a></p><div class='panel'><h2>Search the contracts</h2>"
+    return page("Search", f"<p><a href='/'>Back to comparisons</a></p><div class='panel'><h2>Search the contracts and ERB rulings</h2>"
                           f"{_search_form(q)}{note}</div>{table}")
 
 
@@ -2128,7 +2156,7 @@ async def search_ask(request: Request):
                 f"these numbers are not in any checked quote: {', '.join(res['unquoted_numbers'])}")
              + ". Do not rely on it without reading the pages.</p>")
     cites = "".join(
-        f"<li><b>{escape(' · '.join(contract_label(x['file'])))}</b>, <a href='/pdf/{escape(x['file'])}#page={x['pdf_page']}' target='_blank'>"
+        f"<li><b>{escape(' · '.join(_src_label(x['file'])))}</b>, <a href='{escape(_src_href(x['file'], x['pdf_page']))}' target='_blank'>"
         f"PDF page {x['pdf_page']}</a>, printed page {escape(str(x['printed_page'] or 'none'))}: "
         f"<span class='{'ok' if x['found'] else 'acc'}'>{'quote found on this page' if x['found'] else 'NOT found on this page'}</span>"
         f"<blockquote>{escape(x['quote'])}</blockquote></li>" for x in res["cites"])

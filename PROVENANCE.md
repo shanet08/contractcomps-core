@@ -28,6 +28,7 @@ audit's public-only spec, not copied from the earlier code.
 | `phase0.py`, `phase3.py`, `phase6.py` | public | Known-answer checks on public contracts (articles, workload terms, wage increases) |
 | `phase4.py` | public | Counter-option drafter runner; LCC-specific wording removed |
 | `erb_index.py` | public | Index of Oregon ERB orders and arbitration awards (public records) |
+| `data/erb/` | public | Index of the ERB's public orders and awards tables (oregon.gov/erb, /erb/Documents library); texts stay local in erb_text/ |
 | `exhibit.py` | public | Word/Excel exhibit export; cost-out input documented generically |
 | `app.py` | public | Web app. Removed: LCC defaults (LCCEA preselect, Lane CC fallback, real proposal name placeholder), the per-1% cost figures from a private workbook, the reviewer's years-to-top figures, LCC wording. Years-to-top overrides were re-derived Dec 13 2026 from each public contract's own step rule, with PDF pages. Home college, side, pay schedules and rate sheet are settings (CC_HOME, CC_SIDE, CC_PAY_SCHEDULES, CC_RATE_SHEET) |
 | `analyzer.py` | rewritten | Report pipeline kept; history and cost-out now use `contractcomps/history.py` and `contractcomps/costout.py`; risk side from CC_SIDE |

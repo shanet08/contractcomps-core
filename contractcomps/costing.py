@@ -138,7 +138,8 @@ def _blend(before, after, month):
 
 
 def _in(x, r):
-    return not x.get("groups") or (r["unit"], r["group"]) in x["groups"]
+    """groups lists (unit, group) pairs or bare group names (every unit)."""
+    return not x.get("groups") or (r["unit"], r["group"]) in x["groups"] or r["group"] in x["groups"]
 
 
 def _year(rows, states, groups, y, lev, with_lumps):
@@ -195,7 +196,7 @@ def project(rows, groups, years=1, raises=(), lumps=(), freeze=(), health_cap=No
           step_month (calendar month the next step lands, None = July), off_schedule, status, plan,
           health_tier, pers_tier.
     groups: {(unit, group): {"terms", "rates", "schedule": {(level, step): annual}, "steps_per_year", "top"}}
-    raises: [{"year": 1.., "pct": 3.0, "month": 7, "groups": [(unit, group)] or None}], compounding
+    raises: [{"year": 1.., "pct": 3.0, "month": 7, "groups": [(unit, group) or group] or None}], compounding
     lumps:  [{"year": 1.., "amount": 1500, "groups", "min_fte": 0, "top_only": False, "prorate": True, "pers": True}]
     freeze: scenario years with no step movement; health_cap {tier: $/month}; opt_out_monthly: $/month.
     Year 1 is the census fiscal year: rows are already placed; only rows with step_in_year1 move that year.

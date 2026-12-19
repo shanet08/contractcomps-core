@@ -107,3 +107,10 @@ def test_step_dates_outside_year_one_or_in_the_past():
     y1, y2 = cc.project(p["rows"], p["groups"], years=2)
     assert y1["baseline"]["total"]["salary"] == 80000                    # neither moves in 2026-27
     assert abs(y2["baseline"]["total"]["salary"] - ((40000 * 2 + 42000 * 10) + (40000 + 42000 * 11)) / 12) < 0.02   # Sept; Aug
+
+
+def test_raise_limited_to_a_group_name_covers_every_unit():
+    p = profile([row("a", step=4, salary=43000)])
+    other = cc.project(p["rows"], p["groups"], 1, raises=[{"year": 1, "pct": 5.0, "groups": ["ft_faculty"]}])[0]
+    mine = cc.project(p["rows"], p["groups"], 1, raises=[{"year": 1, "pct": 5.0, "groups": ["classified"]}])[0]
+    assert other["ongoing_change"] == 0 and mine["scenario"]["total"]["salary"] == round(43000 * 1.05, 2)

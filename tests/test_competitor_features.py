@@ -174,3 +174,20 @@ def test_search_flattens_each_page_once():
     pages = {"A.pdf": [dict(p) for p in PAGES["A.pdf"]]}
     search.search(pages, "sick")
     assert pages["A.pdf"][0]["_low"].startswith("article 9 sick leave")
+
+
+def test_group_raise_rows_replace_the_all_groups_raise():
+    form = {"years": "2", "raise1": "3", "raise1_pt_faculty": "5", "raise2_classified": "2"}
+    _, lev = web._levers(lambda k: form.get(k, ""))
+    assert lev["raises"] == [{"year": 1, "pct": 3.0, "month": 7, "groups": ["ft_faculty", "classified"]},
+                             {"year": 1, "pct": 5.0, "month": 7, "groups": ["pt_faculty"]},
+                             {"year": 2, "pct": 2.0, "month": 7, "groups": ["classified"]}]
+    assert "for pt_faculty" in web.analyzer.describe(lev, 2)
+
+
+def test_impact_cards_and_chart():
+    res = {"A": {"years": [{"year": 1, "scenario": 1_030_000.0, "change": 30_000.0}, {"year": 2, "scenario": 1_070_000.0, "change": 50_000.0}]}}
+    base = {1: 1_000_000.0, 2: 1_020_000.0}
+    html = web.impact_cards(base, res) + web.cost_chart(base, res)
+    assert "+$80K" in html and "$2.10M total over 2 year(s)" in html and "$2.02M" in html
+    assert html.count("<polyline") == 2 and "A, year 2: $1,070,000" in html and "Baseline" in html

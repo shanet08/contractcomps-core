@@ -324,7 +324,11 @@ def fy(y):
 
 # ---------- pages ----------
 
-CSS = """body{font:15px/1.45 system-ui,sans-serif;margin:0;color:#1c2430;background:#f6f7f9}
+CSS = """.cards{display:flex;flex-wrap:wrap;gap:12px;margin:8px 0 12px}.card{background:#fff;border:1px solid #e1e4e8;border-radius:8px;padding:10px 14px;min-width:170px}
+.card .big{font-size:26px;font-weight:600;color:#191919}.legend .lg{margin-right:14px;font-size:13px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+table.raises{width:auto}table.raises td,table.raises th{padding:3px 6px}
+body{font:15px/1.45 system-ui,sans-serif;margin:0;color:#1c2430;background:#f6f7f9}
 header{background:#1f3a5f;color:#fff;padding:14px 24px}header h1{margin:0;font-size:20px}
 header p{margin:2px 0 0;opacity:.8;font-size:13px}main{padding:16px 24px;max-width:1400px}
 nav a{display:inline-block;padding:6px 12px;margin:0 6px 8px 0;border-radius:6px;background:#e3e8ef;color:#1f3a5f;text-decoration:none}
@@ -2260,8 +2264,16 @@ def _levers(g):
     if not 1 <= years <= 6:
         raise ValueError("Years must be 1 to 6")
     month = int(g("month") or 7)
-    raises = [{"year": y, "pct": num(f"raise{y}"), "month": month if y == int(g("raise_from") or 1) else 7}
-              for y in range(1, years + 1) if num(f"raise{y}")]
+    raises = []
+    for y in range(1, years + 1):
+        m = month if y == int(g("raise_from") or 1) else 7
+        own = {grp: num(f"raise{y}_{grp}") for grp in RAISE_GROUPS}
+        rest = [grp for grp, v in own.items() if v is None]
+        if num(f"raise{y}") and len(rest) == len(RAISE_GROUPS):
+            raises.append({"year": y, "pct": num(f"raise{y}"), "month": m})
+        elif num(f"raise{y}") and rest:
+            raises.append({"year": y, "pct": num(f"raise{y}"), "month": m, "groups": rest})
+        raises += [{"year": y, "pct": v, "month": m, "groups": [grp]} for grp, v in own.items() if v]
     lumps = [{"year": int(g("lump_year") or 1), "amount": num("lump"), "min_fte": num("lump_min_fte") or 0,
               "top_only": bool(g("lump_top")), "pers": g("lump_pers") != "no"}] if num("lump") else []
     cap = {t: num(f"cap_{t}") for t in ("ee_only", "ee_spouse", "ee_children", "family") if num(f"cap_{t}") is not None}
@@ -2269,9 +2281,57 @@ def _levers(g):
                    "health_cap": cap or None, "opt_out_monthly": num("opt_out")}
 
 
-LEVER_FIELDS = ["years", "raise1", "raise2", "raise3", "raise4", "raise5", "raise6", "raise_from", "month", "lump", "lump_year",
-                "lump_min_fte", "lump_top", "lump_pers", "freeze", "cap_ee_only", "cap_ee_spouse", "cap_ee_children",
-                "cap_family", "opt_out"]
+RAISE_GROUPS = {"ft_faculty": "FT faculty", "pt_faculty": "PT faculty", "classified": "Classified"}   # census group names
+LEVER_FIELDS = (["years"] + [f"raise{y}{sfx}" for y in range(1, 7) for sfx in ["", *(f"_{g}" for g in RAISE_GROUPS)]]
+                + ["raise_from", "month", "lump", "lump_year", "lump_min_fte", "lump_top", "lump_pers", "freeze", "cap_ee_only",
+                   "cap_ee_spouse", "cap_ee_children", "cap_family", "opt_out"])
+SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]   # dataviz palette, fixed order
+
+
+def _money(v):
+    return f"${v / 1e6:,.2f}M" if abs(v) >= 1e6 else f"${v / 1e3:,.0f}K" if abs(v) >= 1e3 else f"${v:,.0f}"
+
+
+def cost_chart(base, res):
+    """SVG line chart: annual total cost per year, baseline (gray, dashed) and one line per scenario."""
+    years = sorted(base)
+    lines = [("Baseline", "#666666", {y: base[y] for y in years})] + [
+        (n, SERIES[i % len(SERIES)], {x["year"]: x["scenario"] for x in r["years"]}) for i, (n, r) in enumerate(res.items())]
+    vals = [v for _, _, pts in lines for v in pts.values()]
+    lo, hi = min(vals), max(vals)
+    pad = (hi - lo) * 0.1 or hi * 0.02 or 1
+    lo, hi = lo - pad, hi + pad
+    W, H, L, R, T, B = 720, 300, 70, 20, 12, 30
+    x = lambda y: L + (W - L - R) * ((years.index(y) + 0.5) / len(years))
+    yv = lambda v: T + (H - T - B) * (1 - (v - lo) / (hi - lo))
+    grid = "".join(f"<line x1='{L}' x2='{W - R}' y1='{yv(lo + (hi - lo) * k / 4):.1f}' y2='{yv(lo + (hi - lo) * k / 4):.1f}' stroke='#e1e4e8'/>"
+                   f"<text x='{L - 6}' y='{yv(lo + (hi - lo) * k / 4) + 4:.1f}' text-anchor='end' font-size='11' fill='#666'>"
+                   f"{_money(lo + (hi - lo) * k / 4)}</text>" for k in range(5))
+    axis = "".join(f"<text x='{x(y):.1f}' y='{H - 8}' text-anchor='middle' font-size='12' fill='#666'>Year {y}</text>" for y in years)
+    marks = ""
+    for n, col, pts in lines:
+        xy = [(x(y), yv(v), y, v) for y, v in sorted(pts.items())]
+        dash = " stroke-dasharray='6 4'" if n == "Baseline" else ""
+        marks += (f"<polyline fill='none' stroke='{col}' stroke-width='2'{dash} points='"
+                  + " ".join(f"{a:.1f},{b:.1f}" for a, b, _, _ in xy) + "'/>")
+        marks += "".join(f"<circle cx='{a:.1f}' cy='{b:.1f}' r='4' fill='{col}' stroke='#fff' stroke-width='2'>"
+                         f"<title>{escape(n)}, year {y}: ${v:,.0f}</title></circle>" for a, b, y, v in xy)
+    legend = " ".join(f"<span class='lg'><i style='background:{col}'></i>{escape(n)}</span>" for n, col, _ in lines)
+    return (f"<p class='legend'>{legend}</p><svg viewBox='0 0 {W} {H}' role='img' aria-label='Annual total cost by year, baseline and "
+            f"each scenario; the table below has the numbers' style='width:100%;max-width:{W}px'>{grid}{axis}{marks}</svg>")
+
+
+def impact_cards(base, res):
+    """Headline per scenario: fiscal impact over the term (change vs baseline) and total cost over the term."""
+    n = len(base)
+    cards = [f"<div class='card'><div class='note'>Baseline, {n} year(s)</div><div class='big'>{_money(sum(base.values()))}</div>"
+             f"<div class='note'>total cost, steps as usual</div></div>"]
+    for i, (name, r) in enumerate(res.items()):
+        ch, tot = sum(x["change"] for x in r["years"]), sum(x["scenario"] for x in r["years"])
+        cards.append(f"<div class='card' style='border-top:4px solid {SERIES[i % len(SERIES)]}'><div class='note'>{escape(name)}</div>"
+                     f"<div class='big'>{'+' if ch >= 0 else '-'}{_money(abs(ch))}</div><div class='note'>fiscal impact · "
+                     f"{_money(tot)} total over {len(r['years'])} year(s)</div></div>")
+    return f"<div class='cards'>{''.join(cards)}</div>"
 
 
 def _scen_path():
@@ -2321,8 +2381,9 @@ def scenarios_page(request: Request, census: str = "", s: list[str] = Query(defa
             notes = "".join(f"<li><b>{escape(n)}</b>: {escape(r['cite'])}" + (f". Not costed (inputs missing): "
                             f"{escape(', '.join(f'{k} x{v}' for k, v in r['missing'].items()))}" if r["missing"] else "") + "</li>"
                             for n, r in res.items())
-            result = (f"<div class='panel'><h2>Side by side</h2><p class='note'>Totals only; nothing per employee. Baseline = steps "
-                      f"as usual under current terms. Change = scenario minus baseline, including one-time payments.</p>"
+            result = (f"<div class='panel'><h2>Side by side</h2>{impact_cards(base, res)}{cost_chart(base, res)}"
+                      f"<p class='note'>Totals only; nothing per employee. Baseline = steps "
+                      f"as usual under current terms. Change and fiscal impact = scenario minus baseline, including one-time payments.</p>"
                       f"<table><thead><tr><th>Year</th><th>Baseline</th>{head}</tr></thead><tbody>{body}</tbody></table>"
                       f"<ul class='note'>{notes}</ul></div>")
     copts = "".join(f"<option value='{cid}'{' selected' if cid == census else ''}>As of {escape(p['date'])} ({escape(p['fy'])}), "
@@ -2337,14 +2398,18 @@ def scenarios_page(request: Request, census: str = "", s: list[str] = Query(defa
            "<p class='panel'>" + ("No employee census is loaded: <a href='/census'>load one</a>. " if not ready else "")
            + ("Save a scenario below to compare." if not saved else "") + "</p>")
     month_opts = "".join(f"<option value='{(k + 6) % 12 + 1}'>{m}</option>" for k, m in enumerate(FY_MONTHS))
-    raise_inputs = " ".join(f"year {y} <input name='raise{y}' size='4'>%" for y in range(1, 7))
+    raise_inputs = ("<table class='raises'><thead><tr><th>Raise %</th>" + "".join(f"<th>Year {y}</th>" for y in range(1, 7))
+                    + "</tr></thead><tbody>" + "".join(
+                        f"<tr><td>{label}</td>" + "".join(f"<td><input name='raise{y}{sfx}' size='4'></td>" for y in range(1, 7)) + "</tr>"
+                        for sfx, label in [("", "All groups"), *((f"_{g}", l) for g, l in RAISE_GROUPS.items())])
+                    + "</tbody></table><p class='note'>A group's own row replaces the All groups raise for that group in that year.</p>")
     return page("Scenarios", f"""<p><a href="/">Back to comparisons</a> · <a href="/census">Employee census</a></p>{err}{run}{result}
 <div class='panel'><h2>Saved scenarios</h2><p class='note'>A scenario is a set of inputs (raises, a lump sum, step freeze, health caps),
 not employee data. Saved on this computer only (scenarios.json in the app's data folder), never in the repository.</p>
 <table><thead><tr><th>Name</th><th>Inputs</th><th></th></tr></thead><tbody>{listing}</tbody></table></div>
 <form class='panel' method='post' action='/scenarios'><h3>New scenario</h3>
 <p>Name <input name='name' size='30' placeholder='e.g. 3% / 3% with $1,000 ratification'> years <input name='years' size='2' value='3'></p>
-<p>Raise: {raise_inputs} · first raise starts in year <input name='raise_from' size='2' value='1'> month <select name='month'>{month_opts}</select></p>
+{raise_inputs}<p>First raise starts in year <input name='raise_from' size='2' value='1'> month <select name='month'>{month_opts}</select></p>
 <p>Lump sum $<input name='lump' size='7'> in year <input name='lump_year' size='2' value='1'> minimum FTE <input name='lump_min_fte' size='4'>
 <label><input type='checkbox' name='lump_top' value='1'> top step only</label> PERS-subject <select name='lump_pers'><option value='yes'>yes</option>
 <option value='no'>no</option></select></p>

@@ -288,7 +288,9 @@ def suggested_levers(rep):
 
 def describe(levers, years):
     parts = [f"{years} year(s) from the census year"]
-    parts += [f"year {x['year']} raise {x['pct']:g}% from month {x.get('month') or 7}" for x in levers.get("raises", ())]
+    parts += [f"year {x['year']} raise {x['pct']:g}% from month {x.get('month') or 7}"
+              + (f" for {', '.join(g if isinstance(g, str) else ' '.join(g) for g in x['groups'])}" if x.get("groups") else "")
+              for x in levers.get("raises", ())]
     parts += [f"year {x['year']} lump sum ${x['amount']:,.0f}" + (" (top step only)" if x.get("top_only") else "")
               + ("" if x.get("pers", True) else " (not PERS-subject)") + (f" FTE >= {x['min_fte']:g}" if x.get("min_fte") else "")
               for x in levers.get("lumps", ())]

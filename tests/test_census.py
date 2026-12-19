@@ -165,6 +165,15 @@ def test_annotated_unit_rule_headers_still_read():
     assert g["steps_land"] == "step_date" and g["terms"]["health_prorated"] is True
 
 
+def test_template_headers_carry_hover_notes_and_dropdowns():
+    import io, openpyxl
+    wb = openpyxl.load_workbook(io.BytesIO(cs.template_xlsx()))
+    for tab in ("Census", "Rates", "Unit rules"):
+        assert all(c.comment for c in wb[tab][1]), tab
+    assert "july_1" in wb["Unit rules"]["D1"].comment.text and "FTE" in wb["Unit rules"]["F1"].comment.text
+    assert any("step_date" in dv.formula1 for dv in wb["Unit rules"].data_validations.dataValidation)
+
+
 def rates_profile(*extra):
     rows = [{"line": line, "basis": "pct", "value": v, "fiscal_year": y} for line, v, y in extra]
     return cs.build((HDR, [row("a", step=4, salary=43000)]), (RATES[0] + ["fiscal_year"], RATES[1] + rows), RULES, SNAP, SCHED, PREM, raw=b"x")

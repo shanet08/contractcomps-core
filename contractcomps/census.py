@@ -343,6 +343,26 @@ GUIDE = {"row_code": "Any unique made-up code (a row number is fine). Never an e
          "benefit_eligible": "Y or N", "medical_plan": "Plan name exactly as on the rate sheet", "dental_plan": "As on the rate sheet",
          "vision_plan": "As on the rate sheet", "coverage_tier": "ee_only, ee_spouse, ee_children, family or waived",
          "pers_tier": "tier1_2, opsrp or not_member", "status": "Optional. active, leave_without_pay, sabbatical or vacant_budgeted"}
+RATE_GUIDE = {"line": "Cost line name. pers_employer_tier1_2, pers_employer_opsrp and pers_pickup feed PERS; any other name "
+                      "(social_security, medicare, unemployment, workers_comp, ...) is an employer payroll cost.",
+              "basis": "pct = percent of pay; per_fte = $ per 1.0 FTE per year; per_month = $ per 1.0 FTE per month.",
+              "value": "The rate. For pct write the percent as shown: 1.45 means 1.45%, 20.5 means 20.5%.",
+              "wage_cap": "Optional. Pay above this annual amount is not charged (e.g. the Social Security wage base).",
+              "applies_to_units": "Optional. Units this line applies to, comma separated. Blank = every unit.",
+              "fiscal_year": "Optional. Blank or the census year = current rate. A later year (e.g. 2027-28) changes the line "
+                             "from that year on, e.g. the next biennium's PERS rate.",
+              "source": "Optional. Where the rate comes from (e.g. PERS rate letter, payroll)."}
+RULE_GUIDE = {"unit": "Bargaining unit name, exactly as in the Census tab.", "group": "ft_faculty, pt_faculty or classified.",
+              "payroll_steps_per_year": "How many payroll steps a person moves each year (1, or 2 when the schedule uses half steps).",
+              "steps_land": "When people move up a step. july_1 = everyone on July 1 (start of the fiscal year). step_date = "
+                            "each person on their own next_step_date (e.g. hire anniversary). Use what the contract's step "
+                            "article says. Blank = july_1.",
+              "top_payroll_step": "The highest payroll step on this group's schedule. Nobody moves past it.",
+              "health_prorated_by_fte": "Y = the college's health contribution is scaled by FTE (0.5 FTE gets half). N = the "
+                                        "full contribution for anyone eligible. Check the contract's insurance article.",
+              "opt_out_monthly": "$ per month paid to an employee who waives college medical coverage. Blank if none."}
+SNAP_GUIDE = {"field": "Leave these three names as they are.", "value": "Fill in the value for each field.",
+              "help": "What each field means."}
 RATE_LINES = ["pers_employer_tier1_2", "pers_employer_opsrp", "pers_pickup", "social_security", "medicare", "unemployment",
               "workers_comp"]
 
@@ -350,7 +370,9 @@ RATE_LINES = ["pers_employer_tier1_2", "pers_employer_opsrp", "pers_pickup", "so
 def template_xlsx():
     """Blank census workbook (README, Census, Snapshot, Rates, Unit rules) whose headers are exactly what build() reads."""
     import openpyxl
+    from openpyxl.comments import Comment
     from openpyxl.styles import Font
+    from openpyxl.worksheet.datavalidation import DataValidation
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = "README"
@@ -363,6 +385,11 @@ def template_xlsx():
         ws.append([line])
     for f in FIELDS:
         ws.append([f, "required" if f in REQUIRED else "optional", GUIDE.get(f, "")])
+    for title, guide in [("Rates", RATE_GUIDE), ("Unit rules", RULE_GUIDE)]:
+        ws.append([""])
+        ws.append([f"{title} column guide:"])
+        for f, text in guide.items():
+            ws.append([f, "", text])
     ws.column_dimensions["A"].width = 24
     ws.column_dimensions["C"].width = 70
     for title, rows in [("Census", [FIELDS]),
@@ -374,9 +401,20 @@ def template_xlsx():
         s = wb.create_sheet(title)
         for r in rows:
             s.append(r)
+        guide = {"Census": GUIDE, "Snapshot": SNAP_GUIDE, "Rates": RATE_GUIDE, "Unit rules": RULE_GUIDE}[title]
         for c in s[1]:
             c.font = Font(bold=True)
+            if guide.get(c.value):      # hover note on each header
+                c.comment = Comment(guide[c.value], "ContractComps", width=320, height=140)
+            s.column_dimensions[c.column_letter].width = max(12, len(str(c.value)) + 2)
         s.freeze_panes = "A2"
+        lists = {"Census": {f: sorted(CHOICES[f]) for f in CHOICES}, "Rates": {"basis": ["pct", "per_fte", "per_month"]},
+                 "Unit rules": {"steps_land": ["july_1", "step_date"], "health_prorated_by_fte": ["Y", "N"]}}.get(title, {})
+        for c in s[1]:
+            if c.value in lists:        # dropdowns on coded columns
+                dv = DataValidation(type="list", formula1='"' + ",".join(lists[c.value]) + '"', allow_blank=True)
+                s.add_data_validation(dv)
+                dv.add(f"{c.column_letter}2:{c.column_letter}2000")
     out = io.BytesIO()
     wb.save(out)
     return out.getvalue()

@@ -8,7 +8,7 @@ Run (PowerShell, from this folder):
     python -m uvicorn app:app --port 8000
 then open http://localhost:8000 (any user name, that password).
 """
-import csv, gzip, io, json, os, re, secrets, statistics
+import csv, gzip, io, json, os, re, secrets, shutil, statistics
 from html import escape
 from urllib.parse import urlencode
 from pathlib import Path
@@ -32,7 +32,12 @@ SECTIONS = {"Wages": ["wage_increase", "step_schedule", "one_time_payment", "reo
             "Contract topics": ["grievance", "layoff_bumping", "evaluation"]}
 CLAUSES = [x for xs in SECTIONS.values() for x in xs]
 HOME = os.environ.get("CC_HOME", "")
-REVIEWS = HERE / "reviews.csv"   # people's accept/reject decisions (run_extract.py reads the same file)   # the user's own college as the data spells it, for rank and gap
+REVIEWS = HERE / "reviews.csv"   # people's accept/reject decisions (run_extract.py reads the same file)
+if os.environ.get("CC_DATA"):   # hosted copy: the checkout is replaced on every update, so decisions live in the data volume
+    REVIEWS = instance.data_dir() / "reviews.csv"
+    if not REVIEWS.exists() and (HERE / "reviews.csv").exists():
+        # shortcut: seeded once from the image; later image baselines don't merge in. Upgrade if baselines change often.
+        shutil.copy(HERE / "reviews.csv", REVIEWS)
 # Claude-reviewed records show only when CC_SHOW_CLAUDE=1 (after a person's spot-check of Claude's calls passes).
 SHOWN = ("ok", "accepted", "sourced") + (("claude_accepted",) if os.environ.get("CC_SHOW_CLAUDE") == "1" else ())
 

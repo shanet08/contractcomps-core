@@ -71,7 +71,8 @@ press Submit to library and send the signed, final copy.
 
 ## Updating the app
 
-Pull the new image and restart. The data volume keeps your settings, key, usage log and last library release.
+Pull the new image and restart. The data volume keeps your settings, key, usage log, named logins, peer groups,
+scenarios, review decisions and last library release. Back up that volume; nothing else in the container needs keeping.
 
 ---
 

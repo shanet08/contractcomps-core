@@ -217,18 +217,22 @@ def project(rows, groups, years=1, raises=(), lumps=(), freeze=(), health_cap=No
     new_top: [{"year", "pct", "groups"}] adds a step above the top, pct above the old top, from that year (people at the
              top reach it at their next step movement). floor: {"amount": $ per 1.0 FTE per year, "year", "groups"}.
     Year 1 is the census fiscal year: rows are already placed; only rows with step_in_year1 move that year.
-    Returns per year: baseline, scenario (incl. lump sums), ongoing change, one-time change, change by line.
+    Returns per year: status quo total (no steps, no raise), baseline, scenario (incl. lump sums), ongoing change,
+    one-time change, change by line.
     Totals only: nothing per employee."""
     lev = {"raises": raises, "lumps": lumps, "freeze": set(freeze), "health_cap": health_cap, "opt_out_monthly": opt_out_monthly,
            "new_top": new_top, "floor": floor}
     start = [(r["payroll_step"], 1.0) for r in rows]
+    still = {"raises": (), "lumps": (), "freeze": set(range(1, years + 1)), "health_cap": None, "opt_out_monthly": None,
+             "new_top": (), "floor": None}   # status quo: no step movement, no raise, current terms
     bs, ss, out = start, start, []
     for y in range(1, years + 1):
+        frozen, _ = _year(rows, start, groups, y, still, False)
         base, bs_next = _year(rows, bs, groups, y, None, False)
         ongoing, ss_next = _year(rows, ss, groups, y, lev, False)
         scen, _ = _year(rows, ss, groups, y, lev, True)
         t = lambda x: x["total"].get("total", 0)
-        out.append({"year": y, "baseline": base, "scenario": scen, "ongoing_change": round(t(ongoing) - t(base), 2),
+        out.append({"year": y, "status_quo": t(frozen), "baseline": base, "scenario": scen, "ongoing_change": round(t(ongoing) - t(base), 2),
                     "one_time": round(t(scen) - t(ongoing), 2), "change": compare(base, scen)})
         bs, ss = bs_next, ss_next
     return out

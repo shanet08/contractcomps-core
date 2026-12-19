@@ -13,7 +13,11 @@ import os
 
 from .verify import loose
 
-FIELDS = ["file", "clause", "decision", "quote_fp", "pdf_page", "reviewer", "date", "note", "quote", "group"]
+FIELDS = ["file", "clause", "decision", "quote_fp", "pdf_page", "reviewer", "date", "note", "quote", "group", "share"]
+# share = "yes": the reviewer marked it "public text only, OK to share", so it may go to the shared library.
+# Anything else stays in this copy. What a shared decision carries (never the reviewer's name):
+SHARED_FIELDS = ["college", "file", "clause", "decision", "quote_fp", "pdf_page", "date", "note", "quote", "group"]
+SHARED_PATH = "data/shared_reviews.csv"   # other colleges' shared decisions, arrives with a library release
 DECISIONS = ("accept", "reject")
 
 
@@ -22,20 +26,55 @@ def pair_key(key):
     return "|".join(key.split("|")[:2])
 
 
-def ensure_group_column(path="reviews.csv"):
-    """Add an empty 'group' column to an older reviews.csv. Every other cell is kept as is."""
-    if not os.path.exists(path):
-        return False
+def _read(path):
     with open(path, newline="", encoding="utf-8-sig") as fh:
         rd = csv.DictReader(fh)
-        cols, rows = list(rd.fieldnames or []), list(rd)
-    if "group" in cols:
-        return False
-    with open(path, "w", newline="", encoding="utf-8-sig") as fh:
-        w = csv.DictWriter(fh, fieldnames=cols + ["group"])
+        return list(rd.fieldnames or []), list(rd)
+
+
+def _write(path, cols, rows):
+    tmp = f"{path}.tmp"
+    with open(tmp, "w", newline="", encoding="utf-8-sig") as fh:
+        w = csv.DictWriter(fh, fieldnames=cols)
         w.writeheader()
-        w.writerows(dict(r, group="") for r in rows)
+        w.writerows(rows)
+    os.replace(tmp, path)
+
+
+def ensure_group_column(path="reviews.csv"):
+    """Add empty 'group' and 'share' columns to an older reviews.csv (blank share = private).
+    Every other cell is kept as is."""
+    if not os.path.exists(path):
+        return False
+    cols, rows = _read(path)
+    add = [c for c in ("group", "share") if c not in cols]
+    if not add:
+        return False
+    _write(path, cols + add, [dict(r, **{c: "" for c in add}) for r in rows])
     return True
+
+
+def set_share(path, file, clause, group, quote_fp, share):
+    """Mark a person's decision shareable (True) or private (False). Returns how many rows changed."""
+    ensure_group_column(path)
+    cols, rows = _read(path)
+    n = 0
+    for r in rows:
+        if (r["file"], r["clause"], r.get("group") or "", r["quote_fp"]) == (file, clause, group, quote_fp) \
+                and (r.get("reviewer") or "").strip().lower() != "claude":
+            r["share"], n = "yes" if share else "", n + 1
+    if n:
+        _write(path, cols, rows)
+    return n
+
+
+def shareable(path="reviews.csv"):
+    """A person's decisions marked "public text only, OK to share", cut down to SHARED_FIELDS (no names)."""
+    if not os.path.exists(path):
+        return []
+    return [{k: r.get(k) or "" for k in SHARED_FIELDS if k != "college"} for r in _read(path)[1]
+            if (r.get("share") or "").strip().lower() == "yes" and (r.get("decision") or "").strip().lower() in DECISIONS
+            and (r.get("reviewer") or "").strip().lower() != "claude"]
 
 
 def fingerprint(quote):
@@ -45,10 +84,11 @@ def fingerprint(quote):
 CLAUDE_PATH = "reviews_claude.csv"   # Claude's calls, kept apart from people's reviews.csv
 
 
-def load(path="reviews.csv", claude_path=CLAUDE_PATH):
-    """People's decisions first, then Claude's, so a person's call on the same quote wins."""
+def load(path="reviews.csv", claude_path=CLAUDE_PATH, shared_path=None):
+    """People's decisions in this copy first, then decisions other colleges shared through the library, then
+    Claude's, so a person's call on the same quote wins. Each row gets source: local, shared or claude."""
     out = {}
-    for p in (path, claude_path):
+    for p in (path, shared_path, claude_path):
         if not p or not os.path.exists(p):
             continue
         with open(p, newline="", encoding="utf-8-sig") as fh:
@@ -56,8 +96,11 @@ def load(path="reviews.csv", claude_path=CLAUDE_PATH):
                 d = (row.get("decision") or "").strip().lower()
                 if d not in DECISIONS:
                     continue
+                row["source"] = "claude" if p == claude_path else "shared" if p == shared_path else "local"
                 if p == claude_path:
                     row["reviewer"] = "Claude"
+                elif p == shared_path:
+                    row["reviewer"] = f"a reviewer at {row.get('college') or 'another college'} (shared library)"
                 out.setdefault(f"{row['file']}|{row['clause']}", []).append(dict(row, decision=d))
     return out
 

@@ -1319,8 +1319,8 @@ def census_page(request: Request, error: str = ""):
     if not _unlocked(request):
         return page("Employee census", f"""<p><a href="/">Back to comparisons</a></p>
 <form class='panel' method='post' action='/census/unlock'><h2>Employee census</h2>
-<p>Costing screens need the costing passphrase.</p>{f"<p style='color:#a11'>{escape(error)}</p>" if error else ""}
-<input type='password' name='passphrase' autocomplete='off'> <button class='btn'>Unlock</button></form>""")
+<p>Costing screens need the costing passphrase.{tip('passphrase')}</p>{f"<p style='color:#a11'>{escape(error)}</p>" if error else ""}
+<input type='password' name='passphrase' autocomplete='off' title='{escape(TIPS["passphrase"])}'> <button class='btn'>Unlock</button></form>""")
     err = f"<p class='panel' style='color:#a11'>{escape(error)}</p>" if error else ""
     from contractcomps.library import rates_for
     rates_year, rates_pre = rates_for(HERE, HOME) if HOME else (None, "")
@@ -1352,12 +1352,12 @@ before trusting a cost. Suggested tolerance: within 2%.</p>
 cleared on restart, after 4 idle hours, or with Forget. Screens show totals only. The census must not hold names, IDs,
 birth dates or any column not on the template (Census_Template_blank.xlsx); extra columns stop the load.</p>
 <p>Paste each tab from your spreadsheet (select all cells, copy, paste), or upload the filled template (.xlsx).</p>
-<p><input type='file' name='workbook' accept='.xlsx'></p>
-<p>Snapshot date <input name='snapshot_date' placeholder='YYYY-MM-DD' size='12'> fiscal year <input name='fiscal_year'
-placeholder='2026-27' size='8'> source <input name='source_report' size='40'> (ignored when the upload has a Snapshot tab)</p>
-<h3>Census tab</h3><textarea name='census' rows='6' style='width:100%' autocomplete='off'></textarea>
-<h3>Rates tab</h3>{rates_note}<textarea name='rates' rows='4' style='width:100%'>{escape(rates_pre)}</textarea>
-<h3>Unit rules tab</h3><textarea name='rules' rows='3' style='width:100%'></textarea>
+<p>Template file{tip('workbook')} <input type='file' name='workbook' accept='.xlsx' title='{escape(TIPS["workbook"])}'></p>
+<p>Snapshot date{tip('snapshot_date')} <input name='snapshot_date' placeholder='YYYY-MM-DD' size='12'> fiscal year{tip('fiscal_year')} <input name='fiscal_year'
+placeholder='2026-27' size='8'> source{tip('source_report')} <input name='source_report' size='40'> (ignored when the upload has a Snapshot tab)</p>
+<h3>Census tab{tip('census_tab')}</h3><textarea name='census' rows='6' style='width:100%' autocomplete='off' title='{escape(TIPS["census_tab"])}'></textarea>
+<h3>Rates tab{tip('rates')}</h3>{rates_note}<textarea name='rates' rows='4' style='width:100%' title='{escape(TIPS["rates"])}'>{escape(rates_pre)}</textarea>
+<h3>Unit rules tab{tip('rules')}</h3><textarea name='rules' rows='3' style='width:100%' title='{escape(TIPS["rules"])}'></textarea>
 <button class='btn'>Load census</button></form>""")
 
 
@@ -1457,22 +1457,22 @@ def census_section(token, rep, request):
         return out + "<p class='note'>No employee census is loaded. <a href='/census'>Load one</a> to cost this proposal against it.</p>"
     s = analyzer.suggested_levers(rep)
     opts = "".join(f"<option value='{cid}'>As of {escape(p['date'])} ({escape(p['fy'])}), {len(p['rows'])} rows</option>" for cid, p in ready.items())
-    raise_inputs = " ".join(f"year {y} <input name='raise{y}' size='4' value='{s['raises'][y - 1]:g}' >%" if y <= len(s["raises"])
+    raise_inputs = tip("raise") + " " + " ".join(f"year {y} <input name='raise{y}' size='4' value='{s['raises'][y - 1]:g}' >%" if y <= len(s["raises"])
                             else f"year {y} <input name='raise{y}' size='4'>%" for y in range(1, 5))
     month_opts = "".join(f"<option value='{(k + 6) % 12 + 1}'>{m}</option>" for k, m in enumerate(FY_MONTHS))
-    return out + f"""<form class='panel' method='post' action='/analyze/{token}/census'><h3>Cost against the employee census</h3>
+    return out + with_tips(f"""<form class='panel' method='post' action='/analyze/{token}/census'><h3>Cost against the employee census</h3>
 <p class='note'>Pre-filled from the proposal's figures where it names raises or a one-time payment. Check them: nothing is costed
 until you press Cost. Year 1 is the census fiscal year; steps move as usual in the baseline and the proposal.</p>
-<p>Census <select name='census'>{opts}</select> years <input name='years' size='2' value='{max(1, len(s['raises']))}'></p>
-<p>Raise: {raise_inputs} · first raise starts in year <input name='raise_from' size='2' value='1'> month
+<p>Census{tip('census')} <select name='census'>{opts}</select> years{tip('years')} <input name='years' size='2' value='{max(1, len(s['raises']))}'></p>
+<p>Raise: {raise_inputs} · first raise starts in year{tip('raise_from')} <input name='raise_from' size='2' value='1'> month{tip('month')}
 <select name='month'>{month_opts}</select></p>
-<p>Lump sum $<input name='lump' size='7' value='{'' if s['lump'] is None else format(s['lump'], 'g')}'> in year <input name='lump_year' size='2' value='1'>
-minimum FTE <input name='lump_min_fte' size='4'> <label><input type='checkbox' name='lump_top' value='1'> top step only</label>
-PERS-subject <select name='lump_pers'><option value='yes'>yes (default)</option><option value='no'>no</option></select></p>
-<p>No step movement in year(s) <input name='freeze' size='6' placeholder='e.g. 2'> · employer health cap $/month: employee
+<p>Lump sum ${tip('lump')}<input name='lump' size='7' value='{'' if s['lump'] is None else format(s['lump'], 'g')}'> in year{tip('lump_year')} <input name='lump_year' size='2' value='1'>
+minimum FTE{tip('lump_min_fte')} <input name='lump_min_fte' size='4'> <label><input type='checkbox' name='lump_top' value='1'> top step only</label>{tip('lump_top')}
+PERS-subject{tip('lump_pers')} <select name='lump_pers'><option value='yes'>yes (default)</option><option value='no'>no</option></select></p>
+<p>No step movement in year(s){tip('freeze')} <input name='freeze' size='6' placeholder='e.g. 2'> · employer health cap $/month{tip('cap')}: employee
 <input name='cap_ee_only' size='5'> +spouse <input name='cap_ee_spouse' size='5'> +children <input name='cap_ee_children' size='5'>
-family <input name='cap_family' size='5'> · opt-out $/month <input name='opt_out' size='5'></p>
-<button class='btn'>Cost</button></form>"""
+family <input name='cap_family' size='5'> · opt-out $/month{tip('opt_out')} <input name='opt_out' size='5'></p>
+<button class='btn'>Cost</button></form>""")
 
 
 # ---------- admin: this copy's AI provider, key, spending cap and usage (deployment plan, Dec 12) ----------
@@ -2312,6 +2312,20 @@ TIPS = {
     "cap": "Most the college pays per month toward medical premiums for each coverage tier. The employee pays any premium "
            "above it. Blank = current contract terms.",
     "opt_out": "Monthly cash paid to an employee who waives college medical coverage. Blank = current contract amount.",
+    "census": "Which loaded employee census to cost against. Load or check one on the Employee census screen.",
+    "passphrase": "The costing passphrase set for this copy (CC_COSTING_PASSWORD). Ask whoever installed ContractComps.",
+    "workbook": "The filled-in Census_Template_blank.xlsx. Use this instead of pasting the tabs below; its tabs are read in memory only.",
+    "snapshot_date": "The date the payroll report behind the census was run, as YYYY-MM-DD, e.g. 2026-10-01.",
+    "fiscal_year": "The July-to-June fiscal year the census describes, e.g. 2026-27. Year 1 of every cost is this year.",
+    "source_report": "Where the rows came from, e.g. 'HR position report, Oct 1 2026'. Printed on every cost so others can trace it.",
+    "census_tab": "Paste the Census tab with its header row: one row per employee or budgeted vacancy. Needed columns: row_code "
+                  "(any made-up code, not an employee ID), unit, group (ft_faculty, pt_faculty or classified), pay_basis, fte, "
+                  "annual_base_salary, benefit_eligible, coverage_tier, pers_tier. No names, IDs or other columns.",
+    "rates": "Paste the Rates tab: one employer cost per row. Columns: line, basis (pct, per_fte or per_month), value, and "
+             "optionally wage_cap and applies_to_units. Percents as written: 1.45 means 1.45%. PERS lines are "
+             "pers_employer_tier1_2, pers_employer_opsrp and pers_pickup.",
+    "rules": "Paste the Unit rules tab: one row per unit and group in the census. Columns: unit, group, payroll_steps_per_year, "
+             "steps_land (july_1 or step_date), top_payroll_step, health_prorated_by_fte (Y/N), opt_out_monthly.",
 }
 
 
@@ -2326,7 +2340,7 @@ def with_tips(html):
         key = ("raise_group" if "_" in name else "raise") if name.startswith("raise") and name != "raise_from" else \
               "cap" if name.startswith("cap_") else name
         if key in TIPS:
-            html = html.replace(f"name='{name}'", f"name='{name}' title='{escape(TIPS[key])}'")
+            html = html.replace(f"name='{name}'", f"title='{escape(TIPS[key])}' name='{name}'")
     return html
 
 
@@ -2435,7 +2449,7 @@ def scenarios_page(request: Request, census: str = "", s: list[str] = Query(defa
     listing = "".join(f"<tr><td class='c'>{escape(n)}</td><td class='note'>{escape(analyzer.describe(_levers(lambda k: str(v.get(k, '')).strip())[1], int(v.get('years') or 1)))}</td>"
                       f"<td><form method='post' action='/scenarios/delete'><input type='hidden' name='name' value='{escape(n)}'>"
                       f"<button class='btn'>Delete</button></form></td></tr>" for n, v in saved.items())
-    run = (f"<form class='panel' method='get' action='/scenarios'><h2>Compare</h2><p>Census <select name='census'>{copts}</select></p>"
+    run = (f"<form class='panel' method='get' action='/scenarios'><h2>Compare</h2><p>Census{tip('census')} <select name='census' title='{escape(TIPS["census"])}'>{copts}</select></p>"
            f"<div class='grid'>{boxes}</div><button class='btn'>Cost side by side</button></form>" if ready and saved else
            "<p class='panel'>" + ("No employee census is loaded: <a href='/census'>load one</a>. " if not ready else "")
            + ("Save a scenario below to compare." if not saved else "") + "</p>")

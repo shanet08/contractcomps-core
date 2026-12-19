@@ -198,6 +198,12 @@ def test_every_scenario_field_has_a_tip():
     form = html[html.index("New scenario"):]
     import re
     names = set(re.findall(r"name='([a-z0-9_]+)'", form))
-    missing = [n for n in names if f"name='{n}' title=" not in form]
+    missing = [n for n in names if not re.search(rf"title='[^']+' name='{n}'", form)]
     assert missing == [], missing
     assert form.count("class='tip'") >= 14
+
+
+def test_census_screen_fields_have_tips():
+    html = c.get("/census", auth=AUTH).text
+    for k in ("workbook", "snapshot_date", "fiscal_year", "source_report", "census_tab", "rates", "rules"):
+        assert web.escape(web.TIPS[k]) in html, k

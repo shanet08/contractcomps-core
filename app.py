@@ -394,6 +394,9 @@ tr.bottom td{border-top:2px solid #1f3a5f}.gap{display:inline-block;padding:3px 
 .meter i{display:block;height:100%;background:#1e8449}.env.over .meter i{background:#c0392b}
 .ccard{min-width:300px}.trio{display:flex;gap:18px;margin:4px 0}.trio b{font-size:20px}
 ol.steps{margin:6px 0;padding-left:22px}ol.steps li{margin:3px 0;font-size:14px}
+.conf{display:inline-flex;align-items:flex-end;gap:2px;vertical-align:-2px}.conf i{display:block;width:4px;background:#d5dbe3;border-radius:1px}
+.conf i.on{background:#257de0}.band{display:inline-block;padding:0 6px;border-radius:8px;font-size:11px;font-weight:600}
+.band.on{background:#d9f2e3;color:#17663a}.band.below{background:#fde2e1;color:#a11}.band.above{background:#dcecfb;color:#0b4f8a}
 footer{padding:16px 24px;font-size:12px;color:#5a6472}"""
 
 
@@ -553,6 +556,47 @@ def like_toggle(base, like):
             f"<a href='{base}{'0' if on else '1'}'>Turn {'off' if on else 'on'}</a></p>")
 
 
+STRONG = ("machine-checked", "accepted by a person", "published source")
+CONF_LABEL = {1: "low", 2: "fair", 3: "good", 4: "high"}
+
+
+def confidence(rs):
+    """1-4 bars for a comparison: more records and more of them machine-, person- or source-checked = more confidence.
+    Fewer than 3 records is always low; under half strongly checked caps it at fair."""
+    rs = list(rs)
+    n = len(rs)
+    if n < 3:
+        return 1
+    share = sum(check_label(r) in STRONG for r in rs) / n
+    level = min(4, 2 + (n >= 5) + (share >= 0.8))
+    return min(level, 2) if share < 0.5 else level
+
+
+def confidence_html(rs):
+    rs = list(rs)
+    lv = confidence(rs)
+    bars = "".join(f"<i style='height:{4 + 3 * k}px'{' class=on' if k < lv else ''}></i>" for k in range(4))
+    why = (f"{len(rs)} record(s): {check_mix(rs)}. More records, and more of them checked by machine, a person or a published "
+           f"source, give more confidence.")
+    return f"<span class='conf' title='{escape(why)}' aria-label='Confidence {CONF_LABEL[lv]}'>{bars}</span> {CONF_LABEL[lv]}"
+
+
+TOL = 5   # percent either side of the comparator median that counts as on target
+
+
+def band(n, med):
+    """'below' / 'on target' / 'above' the comparator median, with a tolerance of TOL percent either side."""
+    if not med:
+        return "on target" if n == med else ("above" if n > med else "below")
+    gap = (n - med) / abs(med) * 100
+    return "on target" if abs(gap) <= TOL else "above" if gap > 0 else "below"
+
+
+def band_html(n, med):
+    b = band(n, med)
+    return f"<span class='band {b.split()[0]}'>{b}</span>"
+
+
 def range_bar(nums, marks=()):
     """SVG box plot (lowest, 25th, median, 75th, highest) with the home college's value(s) marked as dots."""
     lo, hi = min(nums), max(nums)
@@ -574,7 +618,7 @@ def range_bar(nums, marks=()):
 def comparator_card(label, nums, mine, rank):
     """Headline card for one figure and peer class: comparator median, the home value, its rank, and a range bar."""
     med = statistics.median(nums)
-    vals = " / ".join(f"{n:g}" for _, n in mine) or "–"
+    vals = " / ".join(f"{n:g} {band_html(n, med)}" for _, n in mine) or "–"
     ranks = " / ".join(f"{rank(n)} of {len(nums)}" for _, n in mine) or "–"
     return (f"<div class='card ccard'><div class='note'>{escape(label)}</div><div class='trio'><div><div class='note'>Comparator median</div>"
             f"<b>{med:g}</b></div><div><div class='note'>Home</div><b>{vals}</b></div><div><div class='note'>Rank</div><b>{ranks}</b>"
@@ -600,11 +644,12 @@ def topic_html(shown, clause, home=None, like=True):
         rank = lambda n: 1 + sum(x > n for x in nums)
         mine = [(r, n) for r, n in vals if r["college"] == home]
         card = "<br>".join(f"{escape(r['unit'])} ({escape(r['group'])}): <b>{n:g}</b>, rank {rank(n)} "
-                           f"of {len(nums)}, {n - med:+g} vs median <span class='note'>({check_label(r)})</span>" for r, n in mine)
+                           f"of {len(nums)}, {n - med:+g} vs median {band_html(n, med)} <span class='note'>({check_label(r)})</span>" for r, n in mine)
         if mine:
             cards.append(comparator_card(label, nums, mine, rank))
         out.append(f"<tr><td>{escape(label)}</td><td><b>{med:g}</b></td><td>{nums[-1]:g} to {nums[0]:g}</td>"
-                   f"<td>{len(nums)}<div class='note'>{check_mix(r for r, _ in vals)}</div></td><td>{card or '–'}</td></tr>")
+                   f"<td>{len(nums)}<div class='note'>{check_mix(r for r, _ in vals)}</div></td><td>{confidence_html(r for r, _ in vals)}</td>"
+                   f"<td>{card or '–'}</td></tr>")
         items = "".join(
             f"<tr{' class=home' if r['college'] == home else ''}><td>{rank(n)}</td><td>{escape(r['college'])}</td>"
             f"<td>{escape(r['unit'])} <span class='note'>{escape(r['group'])}</span></td><td><b>{n:g}</b></td><td>{check_label(r)}</td></tr>"
@@ -624,8 +669,8 @@ def topic_html(shown, clause, home=None, like=True):
             "Rank: highest = 1; ties share a rank. Each unit or group is ranked separately"
             + (", and only against its own peer class (like-for-like)." if like else "; all classes pooled.") + f"</p><p class='note'>{key}</p>"
             + (f"<div class='cards'>{''.join(cards)}</div><p class='note'>Bar: lowest, 25th percentile, median, 75th percentile and highest "
-               f"of the comparators; the orange dot is {who}.</p>" if cards else "") +
-            "<table class='sum'><thead><tr><th>Figure</th><th>Median</th><th>Range</th><th>Records and how checked</th>"
+               f"of the comparators; the orange dot is {who}. On target = within {TOL}% of the median.</p>" if cards else "") +
+            "<table class='sum'><thead><tr><th>Figure</th><th>Median</th><th>Range</th><th>Records and how checked</th><th>Confidence</th>"
             f"<th>{who}: rank and gap</th></tr></thead><tbody>{''.join(out)}</tbody></table>{''.join(lists)}</details>")
 
 

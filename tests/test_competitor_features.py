@@ -261,7 +261,7 @@ def test_comparator_card_has_median_home_rank_and_range():
     nums = [5.0, 4.0, 3.0, 2.0, 1.0]
     rank = lambda n: 1 + sum(x > n for x in nums)
     html = web.comparator_card("Raise % · Faculty FT", nums, [({}, 2.0)], rank)
-    assert "Comparator median</div><b>3</b>" in html and "<b>2</b>" in html and "4 of 5" in html
+    assert "Comparator median</div><b>3</b>" in html and "<b>2 <span class='band below'>below</span></b>" in html and "4 of 5" in html
     assert "<rect" in html and "Home: 2" in html
     assert "<circle" not in web.range_bar([1.0, 1.0])
 
@@ -281,3 +281,11 @@ def test_saving_over_a_name_keeps_versions_and_restores():
     nxt = c.get("/scenarios?start=Offer", auth=AUTH).text
     assert "Filled in from <b>Offer</b>" in nxt and '"round": "2"' in nxt and '"name": "Offer (next round)"' in nxt
     c.post("/scenarios/delete", data={"name": "Offer"}, auth=AUTH)
+
+
+def test_confidence_and_on_target_band():
+    ok, cl = {"final": "ok"}, {"final": "claude_accepted"}
+    assert web.confidence([ok, ok]) == 1 and web.confidence([ok] * 5) == 4 and web.confidence([ok] * 4) == 3
+    assert web.confidence([cl] * 6) == 2 and web.confidence([ok, ok, ok, cl, cl]) == 3
+    assert "Confidence high" in web.confidence_html([ok] * 5) and "5 machine-checked" in web.confidence_html([ok] * 5)
+    assert web.band(3.1, 3.0) == "on target" and web.band(2.5, 3.0) == "below" and web.band(3.4, 3.0) == "above"

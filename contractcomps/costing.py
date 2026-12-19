@@ -184,7 +184,9 @@ def _year(rows, states, groups, y, lev, with_lumps):
             terms = dict(terms, health_cap=lev["health_cap"])
         if lev and lev.get("opt_out_monthly") is not None:
             terms = dict(terms, opt_out_monthly=lev["opt_out_monthly"])
-        c = cost_employee(e, terms, g["rates"])
+        by_year = g["rates"].get("by_year") or {}
+        rates = by_year[max(k for k in by_year if k <= y)] if any(k <= y for k in by_year) else g["rates"]
+        c = cost_employee(e, terms, rates)
         b = by.setdefault(f"{r['unit']} {r['group']}", {"employees": 0, "fte": 0.0, "missing": {}})
         b["employees"] += 1
         b["fte"] = round(b["fte"] + r["fte"], 3)

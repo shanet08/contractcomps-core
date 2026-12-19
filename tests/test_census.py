@@ -144,3 +144,22 @@ def test_new_top_step_and_pay_floor():
     y1 = cc.project(p["rows"], p["groups"], 1, floor={"amount": 41500, "groups": ["classified"]})[0]
     assert y1["scenario"]["total"]["salary"] == 43000 + 41500
     assert set(y1["scenario"]["classes"]) == {"U classified (no class)"}
+
+
+def test_later_fiscal_year_rate_changes_pers_from_that_year():
+    hdr = RATES[0] + ["fiscal_year"]
+    rates = (hdr, RATES[1] + [{"line": "pers_employer_opsrp", "basis": "pct", "value": "22", "fiscal_year": "2027-28"}])
+    p = cs.build((HDR, [row("a", step=4, salary=43000)]), rates, RULES, SNAP, SCHED, PREM, raw=b"x")
+    assert not p["errors"], p["errors"]
+    y1, y2, y3 = cc.project(p["rows"], p["groups"], 3)
+    assert y1["baseline"]["total"]["pers_employer"] == 43000 * 0.20
+    assert y2["baseline"]["total"]["pers_employer"] == y3["baseline"]["total"]["pers_employer"] == round(43000 * 0.22, 2)
+
+
+def test_annotated_unit_rule_headers_still_read():
+    hdr = [h if h not in ("steps_land", "health_prorated_by_fte") else f"{h} (note)" for h in cs.RULE_FIELDS]
+    rules = (hdr, [{"unit": "U", "group": "classified", "payroll_steps_per_year": "2", "steps_land (note)": "step_date",
+                    "top_payroll_step": "4", "health_prorated_by_fte (note)": "Y"}])
+    p = profile([row("a")], rules=rules)
+    g = p["groups"][("U", "classified")]
+    assert g["steps_land"] == "step_date" and g["terms"]["health_prorated"] is True

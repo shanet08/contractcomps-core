@@ -422,8 +422,8 @@ ol.steps{margin:6px 0;padding-left:22px}ol.steps li{margin:3px 0;font-size:14px}
 footer{padding:16px 28px;font-size:12px;color:#8a93a0;max-width:1280px}"""
 
 
-NAV = (("Compare", (("Overview", "/"), ("Topics", "/?clause=wage_increase"), ("Total compensation", "/totalcomp"))),
-       ("Prepare", (("Employee census", "/census"), ("Proposal analyzer", "/analyze"), ("Scenarios", "/scenarios"))),
+NAV = (("Prepare", (("Employee census", "/census"), ("Proposal analyzer", "/analyze"), ("Scenarios", "/scenarios"))),
+       ("Compare", (("Overview", "/"), ("Topics", "/?clause=wage_increase"), ("Total compensation", "/totalcomp"))),
        ("Track", (("Peer groups", "/peers"), ("Contracts and settlements", "/contracts"), ("Search", "/search"),
                   ("Contract library", "/library"))))
 # Sidebar links keep the comparison scope (type, comparators, home, like-for-like) and mark the current screen.

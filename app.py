@@ -393,6 +393,7 @@ tr.bottom td{border-top:2px solid #1f3a5f}.gap{display:inline-block;padding:3px 
 .env{margin-top:8px;font-size:12px;color:#17663a}.env.over{color:#a11}.meter{height:6px;background:#e1e4e8;border-radius:3px;margin-top:4px;overflow:hidden}
 .meter i{display:block;height:100%;background:#1e8449}.env.over .meter i{background:#c0392b}
 .ccard{min-width:300px}.trio{display:flex;gap:18px;margin:4px 0}.trio b{font-size:20px}
+ol.steps{margin:6px 0;padding-left:22px}ol.steps li{margin:3px 0;font-size:14px}
 footer{padding:16px 24px;font-size:12px;color:#5a6472}"""
 
 
@@ -1214,6 +1215,32 @@ def _rows_html(headers, rows):
             f"<tbody>{body}</tbody></table>")
 
 
+def trace_html(rep):
+    """'How this was found': the steps behind the report, in order, so a reader can check the sources before using it."""
+    from contractcomps import risk
+    steps = [("Read the proposal", f"{len(rep['pages'])} page(s), {len(rep['text'].split()):,} words: {rep['name']}")]
+    steps += [("Compared with an earlier version", f"{r['against']}: {r['added']} words added, {r['deleted']} deleted")
+              for r in rep["redlines"]] or [("Compared with an earlier version", "none given")]
+    found = [BY_KEY[x].label for x in rep["clauses"] if x in BY_KEY] + rep["terms"]
+    steps.append(("Recognized what it is about", ", ".join(found) if found else "nothing recognized, so no comparison was made"))
+    steps += [("Looked up comparable contracts", f"{b['title']}: {len(b['rows'])} contract record(s), each with its quote and page")
+              for b in rep["comparisons"]]
+    steps.append(("Checked the risk rules", f"{len(risk.RULES)} rules ({analyzer.SIDE} side), {len(rep['risks'])} matched"))
+    c = rep["cost"]
+    steps.append(("Costed it", f"workbook sheet '{c['sheet']}', {len(c['items'])} line item(s)" if c and c.get("items")
+                  else "no costing workbook given (an employee census can be used below)"))
+    cn = rep["counters"] or {}
+    if cn.get("options"):
+        checks = [ch for o in cn["options"] for ch in o["checks"]]
+        ok = sum(ch["status"] == "verified" for ch in checks)
+        steps.append(("Drafted counter options", f"{len(cn['options'])} option(s); {ok} of {len(checks)} borrowed quote(s) found on "
+                      f"their cited page" + ("" if ok == len(checks) else ": check the ones marked before using them")))
+    items = "".join(f"<li><span class='ok'>&#10003;</span> <b>{escape(a)}</b>: {escape(b)}</li>" for a, b in steps)
+    return (f"<details class='panel trace'><summary><b>How this was found</b> ({len(steps)} steps)</summary>"
+            f"<ol class='steps'>{items}</ol><p class='note'>Nothing here is guessed: each comparison row and counter citation below "
+            f"opens its quote and page.</p></details>")
+
+
 @app.get("/analyze/{token}", response_class=HTMLResponse)
 def analyze_report(token: str, request: Request):
     from contractcomps.drafting import LABEL
@@ -1278,6 +1305,7 @@ placeholder="Paste the chatbot's reply here"></textarea><button class='btn'>Chec
 <div class='bar'><h2 style='margin:0'>{escape(rep['name'])}</h2><a class='btn' href='/analyze/{token}/report.docx'>Export to Word</a></div>
 <p class='note'>Recognized: {escape(', '.join([BY_KEY[x].label for x in rep['clauses'] if x in BY_KEY] + rep['terms']) or 'nothing')}.
 Comparators: {escape(KINDS[rep['kind']])}; home college {escape(rep['home'])} highlighted.</p>
+{trace_html(rep)}
 <details open class='panel'><summary><b>1. What changed</b></summary>{changed}</details>
 <details open class='panel' id='cost'><summary><b>2. What it costs</b></summary>{cost}</details>
 <details open class='panel'><summary><b>3. How it compares</b></summary>{comp}</details>

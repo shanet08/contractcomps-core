@@ -70,6 +70,7 @@ def test_counters_need_the_box_ticked_and_cites_are_checked():
         c.post(f"/analyze/{t}/counters", data={"terms": "wage_increase", "confirm": "yes"}, auth=AUTH)
         html = c.get(f"/analyze/{t}", auth=AUTH).text
         assert len(calls) == 1 and "Option 1: Closer" in html and "cites checked" in html
+        assert "1 of 1 borrowed quote(s) found on their cited page" in html
     finally:
         web.LLM = None
 
@@ -144,3 +145,12 @@ def test_costing_picks_the_article_sheet():
     assert got["sheet"] == "Art 26 Salary" and got["totals"]["cost"] == 570000 and got["totals"]["change"] == 270000
     assert got["totals"]["one_time"] == 120000
     assert "Pick the article's sheet" in analyzer.costing(buf.getvalue(), sheet="nope")["error"]
+
+
+def test_trace_lists_the_steps_behind_the_report():
+    html = c.get(f"/analyze/{token()}", auth=AUTH).text
+    i = html.index("How this was found")
+    trace = html[i:html.index("</details>", i)]
+    assert "Read the proposal</b>: 1 page(s)" in trace and "Compared with an earlier version</b>: 2026.02.09" in trace
+    assert "Recognized what it is about</b>: Wage increase" in trace and "contract record(s)" in trace
+    assert "Checked the risk rules" in trace and "matched" in trace and "no costing workbook given" in trace

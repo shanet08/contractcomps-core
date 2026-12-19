@@ -186,6 +186,8 @@ def _year(rows, states, groups, y, lev, with_lumps):
             terms = dict(terms, opt_out_monthly=lev["opt_out_monthly"])
         by_year = g["rates"].get("by_year") or {}
         rates = by_year[max(k for k in by_year if k <= y)] if any(k <= y for k in by_year) else g["rates"]
+        if "pers_pickup_pct" in rates:      # a pickup that changes in a later year
+            terms = dict(terms, pers_pickup_pct=rates["pers_pickup_pct"])
         c = cost_employee(e, terms, rates)
         b = by.setdefault(f"{r['unit']} {r['group']}", {"employees": 0, "fte": 0.0, "missing": {}})
         b["employees"] += 1

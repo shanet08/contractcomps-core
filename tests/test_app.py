@@ -51,7 +51,7 @@ def test_pct_by_year_plain_only():
     assert p({"amount": "6%; 8%", "effective_date": "June 21, 2023: x; June 21, 2024"}) == {2023: 6.0, 2024: 8.0}
     assert p({"amount": "5%; 3%", "effective_date": "FY23 (academic year 22/23); FY24"}) == {2022: 5.0, 2023: 3.0}
     assert p({"amount": "3.25%", "effective_date": "2024-25, 2025-26"}) == {2024: 3.25, 2025: 3.25}
-    for amount in ("CPI-U, minimum 2%", "$2.50; 1.50%", "3.00% plus 2.50% market", "additional 3% for FY 24-25"):
+    for amount in ("CPI-U, minimum 2%", "3.00% plus 2.50% market", "additional 3% for FY 24-25"):
         assert p({"amount": amount, "effective_date": "July 1, 2025; July 1, 2026"}) is None
     assert p({"amount": "3%; 4%", "effective_date": "July 1, 2025"}) is None  # counts disagree
 
@@ -303,3 +303,43 @@ def test_paid_days_off_and_effective_hourly():
     assert web.pto_figures(dict(row, closure_days="0"), 60000)[0] == 38.5   # an explicit 0 = none in the contract
     assert web.pto_figures(dict(row, annual_hours=""), 60000) == (48.5, None, [])
     assert web.pto_figures(dict(row, annual_hours="1260", hours_per_day="7"), 60000)[1] == round(60000 / (1260 - 48.5 * 7), 2)
+
+
+def test_fixed_raises_count_when_another_year_is_cpi_linked():
+    w = web.wage_years
+    out, left = w({"amount": "6.0%; 4.5%; CPI-U increase with floor of 2% and ceiling of 4%",
+                   "effective_date": "July 1, 2024; July 1, 2025; July 1, 2026"})
+    assert out == {2024: 6.0, 2025: 4.5} and [y for y, _ in left] == [[2026]]
+    assert w({"amount": "$2.50; 1.50%", "effective_date": "July 1, 2025; July 1, 2026"})[0] == {2026: 1.5}
+    assert w({"amount": "6%; 5.5%; 2024-2025 average of CPI-U, minimum 2%", "effective_date": "2022-2023; 2023-2024; 2024-2025"})[0] == {2022: 6.0, 2023: 5.5}
+    # a raise with no year, or two raises in one year, could make a year look complete when it isn't
+    assert w({"amount": "6.5% for 2022-2023; 2.5% each year", "effective_date": "2022-2023 year; each year thereafter"})[0] == {}
+    assert w({"amount": "3% (July 1, 2025); CPI-U (January 1, 2026); 2% (July 1, 2026)"})[0] == {2026: 2.0}
+
+
+def test_every_filter_form_keeps_the_other_filters():
+    import re
+    html = c.get("/?clause=one_time_payment&payment_type=stipend&kind=classified&home=Chemeketa+CC&like=0&c=Lane+CC", auth=AUTH).text
+    forms = [f for f in re.findall(r"<form.*?</form>", html, re.S) if 'method="post"' not in f]
+    want = {"clause": "one_time_payment", "payment_type": "stipend", "kind": "classified", "home": "Chemeketa CC", "like": "0", "c": "Lane CC"}
+    assert len(forms) == 3
+    for f in forms:
+        own = re.search(r'<(?:select|input type="checkbox") name="(\w+)"', f).group(1)
+        assert dict(re.findall(r'type="hidden" name="(\w+)" value="([^"]*)"', f)) == {k: v for k, v in want.items() if k != own}
+
+
+def test_ranks_say_how_their_records_were_checked():
+    rows = [{"college": col, "unit": "Faculty", "group": "all", "final": f, "fields": {"holiday_count": n}}
+            for col, n, f in (("Lane CC", "10", "ok"), ("Rogue CC", "11", "claude_accepted"), ("Klamath CC", "12", "claude_accepted"))]
+    html = web.topic_html(rows, "holidays", "Lane CC")
+    assert "1 machine-checked, 2 Claude-reviewed" in html and "(machine-checked)" in html
+    assert "not yet checked by a person" in html and "accepted by a person" not in html
+
+
+def test_word_files_say_not_legal_advice():
+    import io
+    from docx import Document
+    for url in ("/export.docx", "/brief.docx"):
+        doc = Document(io.BytesIO(c.get(url, auth=AUTH).content))
+        assert any("Not legal advice" in p.text for p in doc.paragraphs), url
+        assert "Not legal advice" in doc.sections[0].footer.paragraphs[0].text, url

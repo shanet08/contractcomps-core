@@ -142,6 +142,28 @@ def status_text(r):
     return "Accepted by Shane" + note
 
 
+CHECKS = {"machine-checked": "two model runs agree and the quote is on the cited page; not a person's check",
+          "accepted by a person": "a reviewer read the quote and accepted the values",
+          "Claude-reviewed": "Claude read the quote and judged the values right; not yet checked by a person",
+          "Claude page check": "added by Claude from the contract page; not machine-checked",
+          "published source": "from a published schedule or rate sheet, not a contract quote",
+          "check not recorded": "no check status on file"}
+
+
+def check_label(r):
+    """The short form of status_text, for ranks and counts (a key of CHECKS)."""
+    if r.get("final") == "sourced":
+        return "published source" if r.get("source_url") or not r.get("pdf_page") else "Claude page check"
+    return {"ok": "machine-checked", "accepted": "accepted by a person", "claude_accepted": "Claude-reviewed"}.get(
+        r.get("final"), "check not recorded")
+
+
+def check_mix(rs):
+    """'6 machine-checked, 3 Claude-reviewed' for a list of records."""
+    got = [check_label(r) for r in rs]
+    return ", ".join(f"{got.count(k)} {k}" for k in CHECKS if k in got)
+
+
 def source_text(r):
     if r["final"] == "sourced" and r.get("source_url"):
         return r.get("source_label") or "Published source"
@@ -162,7 +184,7 @@ def nice(key):
 # Averages use only plain fixed percentages and dollar amounts. Anything tied to CPI, a formula,
 # a flat dollar raise or a "plus" add-on is listed as not averaged rather than guessed at.
 
-NOT_PLAIN = ("cpi", "inflation", "plus", "total", "$", "average", "lump", "federal", "minimum", "floor", "additional")
+NOT_PLAIN = ("cpi", "inflation", "plus", "total", "$", "average", "lump", "federal", "minimum", "maximum", "less than", "floor", "additional")
 MONTHS = "january february march april may june july august september october november december".split()
 
 
@@ -182,31 +204,47 @@ def fiscal_years(text):
     return years
 
 
-def pct_by_year(fields):
-    """{fiscal start year: percent} for a wage record with plain fixed percentages, else None."""
+def wage_years(fields):
+    """({fiscal start year: percent}, [(years, text) left out]) for a wage record. Each year is judged on its own:
+    a plain fixed raise counts even when another year is CPI-linked. If any raise can't be tied to a year, nothing
+    counts, because it could land in a year that looks complete."""
     amount = (fields.get("amount") or "")
-    if not amount or any(w in amount.lower() for w in NOT_PLAIN):
-        return None
-    segs = [x for x in amount.split(";") if x.strip()]
+    segs = [x.strip() for x in amount.split(";") if x.strip()]
     if any(fiscal_years(x) for x in segs):  # a side note on step size isn't a raise
         segs = [x for x in segs if fiscal_years(x) or "step" not in x.lower()]
-    pcts, labels = [], []
-    for seg in segs:
+    labels, dated = [fiscal_years(x) for x in segs], fiscal_years(fields.get("effective_date"))
+    if not segs:
+        return {}, []
+    if not all(labels):
+        if len(segs) == len(dated) and all(not l or l == [y] for l, y in zip(labels, dated)):
+            labels = [[y] for y in dated]
+        elif len(segs) == 1 and dated:
+            labels = [dated]
+        else:
+            return {}, [([], amount)]
+    elif any(len(l) > 1 for l in labels):
+        labels = [l if len(l) == 1 else l + [None] for l in labels]   # several years in one label: left out below
+    out, left = {}, []
+    for seg, years in zip(segs, labels):
         nums = re.findall(r"(\d+(?:\.\d+)?)\s*%", seg)
-        if len(nums) != 1:
-            return None
-        pcts.append(float(nums[0]))
-        labels.append(fiscal_years(seg))
-    if all(len(l) == 1 for l in labels):
-        return {l[0]: p for l, p in zip(labels, pcts)}
-    if any(labels):
-        return None
-    years = fiscal_years(fields.get("effective_date"))
-    if len(pcts) == 1 and years:
-        return {y: pcts[0] for y in years}
-    if years and len(pcts) == len(years):
-        return dict(zip(years, pcts))
-    return None
+        once = all(sum(y in l for l in labels) == 1 for y in years)   # two raises in one year: neither is the year's raise
+        if len(nums) == 1 and None not in years and once and not any(w in seg.lower() for w in NOT_PLAIN):
+            out.update({y: float(nums[0]) for y in years})
+        else:
+            left.append(([y for y in years if y is not None], seg))
+    return out, left
+
+
+def pct_by_year(fields):
+    """{fiscal start year: percent} for a wage record's plain fixed percentages, else None."""
+    return wage_years(fields)[0] or None
+
+
+def left_out(r):
+    """What a wage record's averages leave out, by year: '2026-27: CPI-U increase ...'."""
+    parts = [(", ".join(fy(y) for y in years) + ": " if years else "") + text
+             + ("" if years else " (not every raise has a year)") for years, text in wage_years(r["fields"])[1]]
+    return "; ".join(parts) or show(r["fields"].get("amount"))
 
 
 def plain_number(text, unit):
@@ -291,10 +329,10 @@ def averages(rows, kind="", colleges=()):
     for r in rows:
         if r["clause"] != "wage_increase":
             continue
-        got = pct_by_year(r["fields"])
-        if got is None:
+        got, left = wage_years(r["fields"])
+        if left or not got:
             skipped.append(r)
-        for y, p in (got or {}).items():
+        for y, p in got.items():
             wages.setdefault(y, []).append(p)
     out["wages"] = {y: stats(v) for y, v in sorted(wages.items())}
     out["wages_skipped"] = skipped
@@ -390,15 +428,15 @@ def summary_html(a, kind, comps):
     who = ", ".join(comps) if comps else "all colleges"
     head = (f"<p class='note'>{escape(KINDS[kind])} · {escape(who)} · "
             f"{a['contracts']} contracts. Averages count each record (unit or group) once and use only "
-            f"plain fixed figures; CPI-linked, formula and flat-dollar terms are listed, not averaged.</p>")
+            f"plain fixed figures, year by year; CPI-linked, formula and flat-dollar years are listed, not averaged.</p>")
     w = "".join(f"<tr><td>{fy(y)}</td><td><b>{v['avg']:.2f}%</b></td><td>{v['min']:g}% to {v['max']:g}%</td>"
                 f"<td>{v['n']}</td></tr>" for y, v in a["wages"].items())
     wages = (f"<table class='sum'><thead><tr><th>Fiscal year</th><th>Average raise</th><th>Range</th>"
              f"<th>Records</th></tr></thead><tbody>{w}</tbody></table>" if w else "<p>No plain fixed raises.</p>")
     sk = "".join(f"<li>{escape(r['college'])} · {escape(r['unit'])} ({escape(r['group'])}): "
-                 f"{escape(show(r['fields'].get('amount')))}</li>" for r in a["wages_skipped"])
+                 f"{escape(left_out(r))}</li>" for r in a["wages_skipped"])
     if sk:
-        wages += f"<details><summary>Not averaged ({len(a['wages_skipped'])})</summary><ul class='note'>{sk}</ul></details>"
+        wages += f"<details><summary>Not averaged, in whole or for some years ({len(a['wages_skipped'])})</summary><ul class='note'>{sk}</ul></details>"
     sp = a["step_pct"]
     sc = a["step_calc"]
     calc = (f"<p>Typical step calculated from salary schedules: <b>{sc['avg']:.2f}%</b> average across "
@@ -527,26 +565,28 @@ def topic_html(shown, clause, home=None, like=True):
         rank = lambda n: 1 + sum(x > n for x in nums)
         mine = [(r, n) for r, n in vals if r["college"] == home]
         card = "<br>".join(f"{escape(r['unit'])} ({escape(r['group'])}): <b>{n:g}</b>, rank {rank(n)} "
-                           f"of {len(nums)}, {n - med:+g} vs median" for r, n in mine)
+                           f"of {len(nums)}, {n - med:+g} vs median <span class='note'>({check_label(r)})</span>" for r, n in mine)
         out.append(f"<tr><td>{escape(label)}</td><td><b>{med:g}</b></td><td>{nums[-1]:g} to {nums[0]:g}</td>"
-                   f"<td>{len(nums)}</td><td>{card or '–'}</td></tr>")
+                   f"<td>{len(nums)}<div class='note'>{check_mix(r for r, _ in vals)}</div></td><td>{card or '–'}</td></tr>")
         items = "".join(
             f"<tr{' class=home' if r['college'] == home else ''}><td>{rank(n)}</td><td>{escape(r['college'])}</td>"
-            f"<td>{escape(r['unit'])} <span class='note'>{escape(r['group'])}</span></td><td><b>{n:g}</b></td></tr>"
+            f"<td>{escape(r['unit'])} <span class='note'>{escape(r['group'])}</span></td><td><b>{n:g}</b></td><td>{check_label(r)}</td></tr>"
             for r, n in sorted(vals, key=lambda x: (-x[1], x[0]["college"])))
         lists.append(f"<details class='rl'><summary>Ranked list: {escape(label)}"
                      f"{' (' + escape(home) + ' highlighted)' if mine else ''}</summary><table class='sum'><thead><tr>"
-                     f"<th>Rank</th><th>College</th><th>Unit / group</th><th>Value</th></tr></thead>"
+                     f"<th>Rank</th><th>College</th><th>Unit / group</th><th>Value</th><th>How checked</th></tr></thead>"
                      f"<tbody>{items}</tbody></table></details>")
     if not out:
         return ""
     who = escape(home) if home else "Home college (pick one above)"
+    used = {check_label(r) for _, vals in series for r, _ in vals}
+    key = " ".join(f"<b>{k[0].upper() + k[1:]}</b>: {escape(v)}." for k, v in CHECKS.items() if k in used)
     return ("<details open class='panel'><summary><b>Across colleges</b></summary><p class='note'>Only values that are "
             "a single plain number in the field's own unit are counted (e.g. a personal-leave value given in hours is left out "
             "of a days field); tables, ranges, formulas and text fields are shown below but not counted. "
             "Rank: highest = 1; ties share a rank. Each unit or group is ranked separately"
-            + (", and only against its own peer class (like-for-like)." if like else "; all classes pooled.") + "</p>"
-            "<table class='sum'><thead><tr><th>Figure</th><th>Median</th><th>Range</th><th>Records</th>"
+            + (", and only against its own peer class (like-for-like)." if like else "; all classes pooled.") + f"</p><p class='note'>{key}</p>"
+            "<table class='sum'><thead><tr><th>Figure</th><th>Median</th><th>Range</th><th>Records and how checked</th>"
             f"<th>{who}: rank and gap</th></tr></thead><tbody>{''.join(out)}</tbody></table>{''.join(lists)}</details>")
 
 
@@ -569,29 +609,26 @@ def home(clause: str = Query("wage_increase"), payment_type: str = "", kind: str
     nav = "<br>".join(f"<b>{sec}:</b> " + "".join(
         f'<a class="{"on" if x == clause else ""}" href="/?{qs(clause=x, payment_type="")}">'
         f'{escape(BY_KEY[x].label)}</a>' for x in xs) for sec, xs in SECTIONS.items()) + (
-        f' <a href="/totalcomp?{urlencode({"kind": kind, "c": comps, "home": home}, doseq=True)}">Total compensation</a>'
+        f' <a href="/totalcomp?{urlencode({"kind": kind, "c": comps, "home": home, "like": like}, doseq=True)}">Total compensation</a>'
         f' <a href="/analyze">Proposal analyzer</a> · <a href="/census">Employee census</a> · <a href="/scenarios">Scenarios</a>'
         f' · <a href="/contracts">Contracts and settlements</a> · <a href="/search">Search</a> · <a href="/peers">Peer groups</a>')
     toggle = "".join(f'<a class="{"on" if k == kind else ""}" href="/?{qs(kind=k)}">{v}</a>' for k, v in KINDS.items())
     boxes = "".join(f'<label class="cb"><input type="checkbox" name="c" value="{escape(x)}"'
                     f'{" checked" if x in comps else ""}> {escape(x)}</label>' for x in colleges)
     homes = "".join(f'<option value="{escape(x)}"{" selected" if x == mine else ""}>{escape(x)}</option>' for x in colleges)
-    keep = "".join(f'<input type="hidden" name="c" value="{escape(x)}">' for x in comps)
-    home_form = (f'<form class="bar"><input type="hidden" name="clause" value="{clause}"><input type="hidden" name="kind" '
-                 f'value="{escape(kind)}">{keep}<label><b>Home college</b> <select name="home" onchange="this.form.submit()">'
+    state = [("clause", clause), ("kind", kind), ("payment_type", payment_type), ("home", home), ("like", like)] + [("c", x) for x in comps]
+    keep = lambda own: "".join(f'<input type="hidden" name="{k}" value="{escape(v)}">' for k, v in state if k != own)   # a form resets only its own field
+    home_form = (f'<form class="bar">{keep("home")}<label><b>Home college</b> <select name="home" onchange="this.form.submit()">'
                  f'<option value="-">(none)</option>{homes}</select></label></form>')
     picker = home_form + peer_links(lambda cs: f"/?{qs(c=cs)}", comps) + (f'<details class="panel"><summary><b>Comparators</b> ({len(comps) or "all"} selected)</summary>'
-              f'<form><input type="hidden" name="clause" value="{clause}"><input type="hidden" name="kind" '
-              f'value="{escape(kind)}"><input type="hidden" name="home" value="{escape(home)}"><div class="grid">{boxes}</div><button class="btn">Apply</button> '
+              f'<form>{keep("c")}<div class="grid">{boxes}</div><button class="btn">Apply</button> '
               f'<a href="/?{qs(c=[])}">Clear (all colleges)</a></form></details>')
     bar = (f'<a class="btn" href="/export.docx?{qs()}">Export to Word</a> '
            f'<a class="btn" href="/brief.docx?{qs()}">Negotiation brief (Word)</a>')
     if clause == "one_time_payment":
         opts = "".join(f'<option value="{t}"{" selected" if t == payment_type else ""}>{nice(t)}</option>'
                        for t in PAYMENT_TYPE_NOTES)
-        hidden = "".join(f'<input type="hidden" name="c" value="{escape(x)}">' for x in comps)
-        bar = (f'<form><input type="hidden" name="clause" value="{clause}"><input type="hidden" name="kind" '
-               f'value="{escape(kind)}">{hidden}<label>Payment type <select name="payment_type" '
+        bar = (f'<form>{keep("payment_type")}<label>Payment type <select name="payment_type" '
                f'onchange="this.form.submit()"><option value="">All</option>{opts}</select></label></form>') + bar
 
     head = "".join(f"<th>{nice(k)}</th>" for k in keys)
@@ -872,6 +909,13 @@ def pdf(name: str):
     return FileResponse(path, media_type="application/pdf")
 
 
+def word_disclaimer(doc):
+    """The page footer's caution, in a Word file: once in the text and on every page."""
+    doc.add_paragraph('"Machine-checked" means two model runs agree and the quote is on the cited page with matching numbers; '
+                      "it is not a person's check, so confirm the clause is the right kind for your comparison. Not legal advice.")
+    doc.sections[0].footer.paragraphs[0].text = "ContractComps. Not legal advice."
+
+
 @app.get("/export.docx")
 def export(clause: str = Query("wage_increase"), payment_type: str = "", kind: str = "",
            c: list[str] = Query(default=[])):
@@ -886,17 +930,17 @@ def export(clause: str = Query("wage_increase"), payment_type: str = "", kind: s
     doc.add_heading(title, 1)
     doc.add_paragraph(library_note() + ".")
     doc.add_paragraph(f"{KINDS[kind]} · comparators: {', '.join(comps) or 'all colleges'} · {a['contracts']} contracts. "
-                      "Each entry gives the contract quote and its PDF and printed page. Machine-checked means two runs agree and the quote "
-                      "is on the cited page and its numbers match.")
+                      "Each entry gives the contract quote and its PDF and printed page.")
+    word_disclaimer(doc)
     doc.add_heading("Comparator averages", 2)
-    doc.add_paragraph("Averages count each record once and use only plain fixed figures; CPI-linked, "
-                      "formula and flat-dollar terms are not averaged.")
+    doc.add_paragraph("Averages count each record once and use only plain fixed figures, year by year; CPI-linked, "
+                      "formula and flat-dollar years are not averaged.")
     for y, v in a["wages"].items():
         doc.add_paragraph(f"Wage increase {fy(y)}: average {v['avg']:.2f}% ({v['n']} records, "
                           f"{v['min']:g}% to {v['max']:g}%)", style="List Bullet")
     if a["wages_skipped"]:
         doc.add_paragraph("Wage terms not averaged: " + "; ".join(
-            f"{r['college']} {r['unit']} ({r['group']}): {show(r['fields'].get('amount'))}" for r in a["wages_skipped"]))
+            f"{r['college']} {r['unit']} ({r['group']}): {left_out(r)}" for r in a["wages_skipped"]))
     sp, sc = a["step_pct"], a["step_calc"]
     if sc:
         doc.add_paragraph(f"Typical step calculated from salary schedules: average {sc['avg']:.2f}% across "
@@ -1978,6 +2022,7 @@ def brief(clause: str = Query("wage_increase"), payment_type: str = "", kind: st
     doc.add_paragraph("Every figure below comes from checked records only (machine-checked, accepted on review, "
                       "Claude-reviewed where that label is on, or a published source), and each value carries its PDF page and "
                       "printed page. Records not yet checked are listed separately at the end and are not used in any figure.")
+    word_disclaimer(doc)
 
     doc.add_heading(f"Where {mine or 'the home college'} stands", 1)
     stand, series = [], []
@@ -1994,7 +2039,8 @@ def brief(clause: str = Query("wage_increase"), payment_type: str = "", kind: st
         for r, n in mine_vals or [(None, None)]:
             stand.append([name, "–" if r is None else f"{n:g} ({r['unit']}, {r['group']}; {source_text(r)})",
                           "–" if r is None else f"{rank(n)} of {len(nums)}", f"{med:g}", f"{avg:.2f}",
-                          f"{nums[-1]:g} to {nums[0]:g}", "–" if r is None else f"{n - med:+g}", len(nums)])
+                          f"{nums[-1]:g} to {nums[0]:g}", "–" if r is None else f"{n - med:+g}",
+                          f"{len(nums)} ({check_mix(x for x, _ in vals)})"])
     if stand:
         _doc_table(doc, ["Figure", f"{mine or 'Home'} value and cite", "Rank (1 = highest)", "Peer median", "Peer average",
                          "Range", "Gap vs median", "Records"], stand)
@@ -2017,8 +2063,8 @@ def brief(clause: str = Query("wage_increase"), payment_type: str = "", kind: st
                 doc.add_paragraph(f"{mine} {r['unit']} ({r['group']}): " + ", ".join(f"{fy(y)} {p:g}%" for y, p in sorted(by.items()))
                                   + f". Source: {source_text(r)}.", style="List Bullet")
         if a["wages_skipped"]:
-            doc.add_paragraph("Not averaged (CPI-linked, formula or flat-dollar terms): " + "; ".join(
-                f"{r['college']} {r['unit']} ({r['group']}): {show(r['fields'].get('amount'))} [{source_text(r)}]"
+            doc.add_paragraph("Not averaged (CPI-linked, formula, flat-dollar or undated terms): " + "; ".join(
+                f"{r['college']} {r['unit']} ({r['group']}): {left_out(r)} [{source_text(r)}]"
                 for r in a["wages_skipped"]))
         doc.add_paragraph("Averages are of each checked record's plain fixed raise per fiscal year (July to June); the "
                           "records and their pages are on the Wage increase screen and in the table below.")
@@ -2350,7 +2396,8 @@ TIPS = {
                   "(any made-up code, not an employee ID), unit, group (ft_faculty, pt_faculty or classified), pay_basis, fte, "
                   "annual_base_salary, benefit_eligible, coverage_tier, pers_tier. No names, IDs or other columns.",
     "rates": "Paste the Rates tab: one employer cost per row. Columns: line, basis (pct, per_fte or per_month), value, and "
-             "optionally wage_cap and applies_to_units. Percents as written: 1.45 means 1.45%. PERS lines are "
+             "optionally wage_cap, applies_to_units and fiscal_year: a later year, e.g. 2027-28, starts that rate in that year; "
+             "blank means the census year. Percents as written: 1.45 means 1.45%. PERS lines are "
              "pers_employer_tier1_2, pers_employer_opsrp and pers_pickup.",
     "rules": "Paste the Unit rules tab: one row per unit and group in the census. Columns: unit, group, payroll_steps_per_year, "
              "steps_land (july_1 or step_date), top_payroll_step, health_prorated_by_fte (Y/N), opt_out_monthly.",

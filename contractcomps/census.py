@@ -289,3 +289,54 @@ def combine_small(groups):
     if other:
         out[f"other (groups under {SMALL})"] = other
     return out
+
+
+GUIDE = {"row_code": "Any unique made-up code (a row number is fine). Never an employee ID.",
+         "unit": "Bargaining unit name; must match the Unit rules tab and the pay schedule file",
+         "group": "ft_faculty, pt_faculty or classified", "classification": "Optional. Job class or title code",
+         "level": "Schedule level or range, as on the pay schedule", "payroll_step": "Step code, as on the pay schedule",
+         "off_schedule": "Optional. Y if red-circled or off schedule", "pay_basis": "12_month, 10_month or hourly",
+         "fte": "0 to 1.0", "annual_base_salary": "Annual base pay, FTE-adjusted, rounded to the dollar",
+         "next_step_date": "Optional. YYYY-MM", "hire_month": "Optional. YYYY-MM",
+         "recurring_extra_pay": "Optional. Annual $ of stipends, differentials, longevity",
+         "pt_annual_units": "PT faculty: annual load units or contact hours", "pt_rate": "PT faculty: $ per unit or hour",
+         "benefit_eligible": "Y or N", "medical_plan": "Plan name exactly as on the rate sheet", "dental_plan": "As on the rate sheet",
+         "vision_plan": "As on the rate sheet", "coverage_tier": "ee_only, ee_spouse, ee_children, family or waived",
+         "pers_tier": "tier1_2, opsrp or not_member", "status": "Optional. active, leave_without_pay, sabbatical or vacant_budgeted"}
+RATE_LINES = ["pers_employer_tier1_2", "pers_employer_opsrp", "pers_pickup", "social_security", "medicare", "unemployment",
+              "workers_comp"]
+
+
+def template_xlsx():
+    """Blank census workbook (README, Census, Snapshot, Rates, Unit rules) whose headers are exactly what build() reads."""
+    import openpyxl
+    from openpyxl.styles import Font
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "README"
+    for line in ["ContractComps employee census template (blank). Employer data once filled in: keep it on the employer's systems.",
+                 "No names, employee IDs, SSNs, birth dates, addresses or demographics. Do not add or rename columns: extra columns stop the load.",
+                 "Fill Census (one row per employee or budgeted vacancy), Snapshot, Rates and Unit rules, then upload this file on the Employee census screen.",
+                 "Rates: pct values are percents (1.45 means 1.45%). per_fte is $ per FTE per year; per_month is $ per FTE per month.",
+                 "Unit rules: one row per unit and group in the census. steps_land is july_1 or step_date; health_prorated_by_fte is Y or N.",
+                 "", "Census column guide:"]:
+        ws.append([line])
+    for f in FIELDS:
+        ws.append([f, "required" if f in REQUIRED else "optional", GUIDE.get(f, "")])
+    ws.column_dimensions["A"].width = 24
+    ws.column_dimensions["C"].width = 70
+    for title, rows in [("Census", [FIELDS]),
+                        ("Snapshot", [["field", "value", "help"], ["snapshot_date", "", "YYYY-MM-DD, the date the payroll report was run"],
+                                      ["fiscal_year", "", "e.g. 2026-27"], ["source_report", "", "Which report the rows came from"]]),
+                        ("Rates", [["line", "basis", "value", "wage_cap", "applies_to_units", "fiscal_year", "source"]]
+                         + [[x, "pct"] for x in RATE_LINES]),
+                        ("Unit rules", [RULE_FIELDS])]:
+        s = wb.create_sheet(title)
+        for r in rows:
+            s.append(r)
+        for c in s[1]:
+            c.font = Font(bold=True)
+        s.freeze_panes = "A2"
+    out = io.BytesIO()
+    wb.save(out)
+    return out.getvalue()

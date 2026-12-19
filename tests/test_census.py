@@ -114,3 +114,22 @@ def test_raise_limited_to_a_group_name_covers_every_unit():
     other = cc.project(p["rows"], p["groups"], 1, raises=[{"year": 1, "pct": 5.0, "groups": ["ft_faculty"]}])[0]
     mine = cc.project(p["rows"], p["groups"], 1, raises=[{"year": 1, "pct": 5.0, "groups": ["classified"]}])[0]
     assert other["ongoing_change"] == 0 and mine["scenario"]["total"]["salary"] == round(43000 * 1.05, 2)
+
+
+def test_blank_template_headers_load_when_filled():
+    import io, openpyxl
+    tabs = cs.read_xlsx(cs.template_xlsx())
+    assert tabs["census"][0] == HDR and tabs["unit rules"][0] == cs.RULE_FIELDS and tabs["census"][1] == []
+    wb = openpyxl.load_workbook(io.BytesIO(cs.template_xlsx()))
+    wb["Census"].append([row("a")[f] for f in HDR])
+    wb["Unit rules"].append(["U", "classified", 2, "july_1", 4, "N", 300])
+    for r in wb["Snapshot"].iter_rows(min_row=2):
+        r[1].value = {"snapshot_date": "2026-10-01", "fiscal_year": "2026-27"}.get(r[0].value, "x")
+    for r in wb["Rates"].iter_rows(min_row=2):
+        r[2].value = {"pers_employer_opsrp": 20, "pers_pickup": 6, "medicare": 1.45}.get(r[0].value)
+    buf = io.BytesIO(); wb.save(buf)
+    t = cs.read_xlsx(buf.getvalue())
+    snap = {r["field"]: r["value"] for r in t["snapshot"][1]}
+    p = cs.build(t["census"], t["rates"], t["unit rules"], snap, SCHED, PREM, raw=b"x")
+    assert not p["errors"], p["errors"]
+    assert p["groups"][("U", "classified")]["terms"]["opt_out_monthly"] == 300

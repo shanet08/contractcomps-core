@@ -207,3 +207,9 @@ def test_census_screen_fields_have_tips():
     html = c.get("/census", auth=AUTH).text
     for k in ("workbook", "snapshot_date", "fiscal_year", "source_report", "census_tab", "rates", "rules"):
         assert web.escape(web.TIPS[k]) in html, k
+
+
+def test_census_template_download():
+    r = c.get("/census/template.xlsx", auth=AUTH)
+    assert r.status_code == 200 and r.content[:2] == b"PK" and "Census_Template_blank.xlsx" in r.headers["content-disposition"]
+    assert "/census/template.xlsx" in c.get("/census", auth=AUTH).text

@@ -1351,7 +1351,8 @@ before trusting a cost. Suggested tolerance: within 2%.</p>
 <h2>Load an employee census</h2><p class='note'>Employer data: read in memory only, never saved to this computer or the repository;
 cleared on restart, after 4 idle hours, or with Forget. Screens show totals only. The census must not hold names, IDs,
 birth dates or any column not on the template (Census_Template_blank.xlsx); extra columns stop the load.</p>
-<p>Paste each tab from your spreadsheet (select all cells, copy, paste), or upload the filled template (.xlsx).</p>
+<p>Paste each tab from your spreadsheet (select all cells, copy, paste), or upload the filled template (.xlsx).
+<a href='/census/template.xlsx'>Download the blank template</a> (Census, Snapshot, Rates and Unit rules tabs, with a column guide).</p>
 <p>Template file{tip('workbook')} <input type='file' name='workbook' accept='.xlsx' title='{escape(TIPS["workbook"])}'></p>
 <p>Snapshot date{tip('snapshot_date')} <input name='snapshot_date' placeholder='YYYY-MM-DD' size='12'> fiscal year{tip('fiscal_year')} <input name='fiscal_year'
 placeholder='2026-27' size='8'> source{tip('source_report')} <input name='source_report' size='40'> (ignored when the upload has a Snapshot tab)</p>
@@ -1359,6 +1360,12 @@ placeholder='2026-27' size='8'> source{tip('source_report')} <input name='source
 <h3>Rates tab{tip('rates')}</h3>{rates_note}<textarea name='rates' rows='4' style='width:100%' title='{escape(TIPS["rates"])}'>{escape(rates_pre)}</textarea>
 <h3>Unit rules tab{tip('rules')}</h3><textarea name='rules' rows='3' style='width:100%' title='{escape(TIPS["rules"])}'></textarea>
 <button class='btn'>Load census</button></form>""")
+
+
+@app.get("/census/template.xlsx")
+def census_template():
+    return Response(cs.template_xlsx(), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": "attachment; filename=Census_Template_blank.xlsx"})
 
 
 @app.post("/census/unlock")

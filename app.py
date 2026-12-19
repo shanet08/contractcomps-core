@@ -2685,13 +2685,16 @@ def _vs(v, ref):
     return f"<span class='{'up' if pct > 0 else 'down'}'>{pct:+.1f}% {'higher' if pct > 0 else 'lower'}</span> "
 
 
-def head_to_head(res):
-    """Scenarios as columns, the same rows down the side, each compared with the first (earliest) scenario.
+def head_to_head(res, ref_name=None):
+    """Scenarios as columns, the same rows down the side, each compared with the reference scenario (first column):
+    the college's latest offer by default, so the union's ask reads as the cost above it.
     Bottom row: the difference over the whole term. Totals only."""
-    names = list(res)
-    if len(names) < 2:
+    if len(res) < 2:
         return ""
-    ref = res[names[0]]
+    ref_name = ref_name if ref_name in res else list(res)[0]
+    names = [ref_name] + [n for n in res if n != ref_name]
+    res = {n: res[n] for n in names}
+    ref = res[ref_name]
     years = max(len(r["years"]) for r in res.values())
     val = lambda r, y: next((x["scenario"] for x in r["years"] if x["year"] == y), None)
     tot = lambda r, k: sum(x[k] for x in r["years"])
@@ -2713,9 +2716,17 @@ def head_to_head(res):
                    f"<td class='num'><span class='gap {'up' if d > 0 else 'down'}'>{'+' if d >= 0 else '-'}${abs(d):,.0f}</span></td>"
                    for i, d in enumerate(tot(r, "scenario") - tot(ref, "scenario") for r in res.values()))
     body += f"<tr class='bottom'><td><b>Difference over the term vs. {escape(names[0])}</b></td>{diff}</tr>"
-    return (f"<h3>Head to head</h3><p class='note'>Each scenario against <b>{escape(names[0])}</b> (the earliest dated). "
+    return (f"<h3>Head to head</h3><p class='note'>Each scenario against <b>{escape(names[0])}</b> (the college's latest offer "
+            f"when one is picked, else the latest dated). "
             f"Red = costs the college more, green = costs less.</p>"
             f"<table class='h2h'><thead><tr><th></th>{head}</tr></thead><tbody>{body}</tbody></table>")
+
+
+def reference(res, saved):
+    """The head-to-head reference: the latest-dated College scenario picked, else the latest picked (res is in date order)."""
+    names = list(res)
+    college = [n for n in names if saved.get(n, {}).get("side") == "college"]
+    return (college or names)[-1] if names else None
 
 
 def _scen_path():
@@ -2785,7 +2796,7 @@ def scenarios_page(request: Request, census: str = "", s: list[str] = Query(defa
             result = (f"<div class='panel'><h2>Side by side</h2>{impact_cards(base, res, env)}{cost_chart(base, res)}"
                       f"<p class='note'>Totals only; nothing per employee. Baseline = steps "
                       f"as usual under current terms. Change and fiscal impact = scenario minus baseline, including one-time payments.</p>"
-                      f"{head_to_head(res)}<h3>By year</h3>"
+                      f"{head_to_head(res, reference(res, saved))}<h3>By year</h3>"
                       f"<table><thead><tr><th>Year</th><th>Baseline</th>{head}</tr></thead><tbody>{body}</tbody></table>"
                       f"<ul class='note'>{notes}</ul>{breakdown(res)}</div>")
     copts = "".join(f"<option value='{cid}'{' selected' if cid == census else ''}>As of {escape(p['date'])} ({escape(p['fy'])}), "

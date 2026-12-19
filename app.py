@@ -573,6 +573,11 @@ def confidence(rs):
     return min(level, 2) if share < 0.5 else level
 
 
+CONF_KEY = ("<b>Confidence</b> (bars), where strongly checked = checked by machine, by a person or against a published source: "
+            "<b>Low</b>: under 3 records. <b>Fair</b>: 3-4 records with under 80% strongly checked, or under half strongly checked. "
+            "<b>Good</b>: 5+ records or 80%+ strongly checked. <b>High</b>: 5+ records and 80%+ strongly checked.")
+
+
 def confidence_html(rs):
     rs = list(rs)
     lv = confidence(rs)
@@ -672,7 +677,8 @@ def topic_html(shown, clause, home=None, like=True):
             + (f"<div class='cards'>{''.join(cards)}</div><p class='note'>Bar: lowest, 25th percentile, median, 75th percentile and highest "
                f"of the comparators; the orange dot is {who}. On target = within {TOL}% of the median.</p>" if cards else "") +
             "<table class='sum'><thead><tr><th>Figure</th><th>Median</th><th>Range</th><th>Records and how checked</th><th>Confidence</th>"
-            f"<th>{who}: rank and gap</th></tr></thead><tbody>{''.join(out)}</tbody></table>{''.join(lists)}</details>")
+            f"<th>{who}: rank and gap</th></tr></thead><tbody>{''.join(out)}</tbody></table>"
+            f"<p class='note'>{CONF_KEY}</p>{''.join(lists)}</details>")
 
 
 @app.get("/", response_class=HTMLResponse)

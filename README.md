@@ -25,6 +25,10 @@ comparator averages and Word export. It reads `extractions.csv` (rebuild with
     $env:CC_PASSWORD = "pick-a-password"
     python -m uvicorn app:app --host 127.0.0.1 --port 8000
 
+On Windows, copy `start_contractcomps.example.cmd` to `start_contractcomps.cmd` and double-click it: it asks for the
+app password and an optional admin password (hidden, never saved) and opens the browser. The admin password turns on
+`/admin` (named logins, AI key, spending cap).
+
 Other screens: **Peer groups** (`/peers`: name a comparator set once, pick it on any screen), **Negotiation brief**
 (Word, one topic: rank, median, gap, trend, peer table with a page cite on every value, unchecked records apart),
 **Contracts and settlements** (`/contracts`: term, checked raises, pipeline status, alerts when a peer posts a new or

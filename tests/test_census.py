@@ -172,3 +172,29 @@ def test_template_headers_carry_hover_notes_and_dropdowns():
         assert all(c.comment for c in wb[tab][1]), tab
     assert "july_1" in wb["Unit rules"]["D1"].comment.text and "FTE" in wb["Unit rules"]["F1"].comment.text
     assert any("step_date" in dv.formula1 for dv in wb["Unit rules"].data_validations.dataValidation)
+
+
+def rates_profile(*extra):
+    rows = [{"line": line, "basis": "pct", "value": v, "fiscal_year": y} for line, v, y in extra]
+    return cs.build((HDR, [row("a", step=4, salary=43000)]), (RATES[0] + ["fiscal_year"], RATES[1] + rows), RULES, SNAP, SCHED, PREM, raw=b"x")
+
+
+def test_rate_year_that_cannot_be_read_is_an_error():
+    for y in ("2027-2028", "2027/28", "FY28", "2027-08"):
+        assert any("pers_employer_opsrp: fiscal_year must look like" in e for e in rates_profile(("pers_employer_opsrp", "22", y))["errors"]), y
+
+
+def test_past_rate_never_replaces_this_years_but_fills_a_gap_with_a_warning():
+    cost = lambda p, k: cc.project(p["rows"], p["groups"], 1)[0]["baseline"]["total"][k]
+    p = rates_profile(("pers_employer_opsrp", "18", "2025-26"))
+    assert not p["errors"] and cost(p, "pers_employer") == 43000 * 0.20 and not any("earlier rate" in w for w in p["warnings"])
+    p = rates_profile(("unemployment", "1", "2025-26"))
+    assert cost(p, "unemployment") == 430 and any("unemployment: no 2026-27 row" in w for w in p["warnings"])
+    p = rates_profile(("unemployment", "1", "2025-27"))      # a biennium that covers the census year
+    assert cost(p, "unemployment") == 430 and not any("earlier rate" in w for w in p["warnings"])
+
+
+def test_pickup_that_changes_in_a_later_year():
+    p = rates_profile(("pers_pickup", "0", "2027-28"), ("pers_employer_opsrp", "24", "2028-29"))
+    ys = [y["baseline"]["total"]["pers_pickup"] for y in cc.project(p["rows"], p["groups"], 3)]
+    assert not p["errors"] and ys == [2580, 0, 0]

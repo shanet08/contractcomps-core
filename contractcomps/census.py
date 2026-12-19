@@ -177,15 +177,19 @@ def check(hdr, rows, schedules=None, premiums=None):
 
 
 def read_rates(hdr, rows, units, fy=""):
-    """({unit: engine rates}, {unit: PERS pickup share}, errors). Values in pct are percents: 1.45 = 1.45%.
+    """({unit: engine rates}, {unit: PERS pickup share}, errors, warnings). Values in pct are percents: 1.45 = 1.45%.
     A row whose fiscal_year is later than the census year `fy` changes that line from that year on: it goes into
-    rates[unit]["by_year"][scenario year] (a full rates dict), e.g. the 2027-29 PERS employer rate."""
+    rates[unit]["by_year"][scenario year] (a full rates dict), e.g. the 2027-29 PERS employer rate.
+    A row for a year already over is used only where the census year has no row of its own, with a warning."""
     rates, pickup, errors = {u: {"pers_employer": {}, "lines": {}} for u in units}, {}, []
-    later = {}      # {scenario year: [row]}
+    now, past, later, warnings = [], [], {}, []      # later: {scenario year: [row]}
     base_year = int(fy[:4]) if re.match(r"^\d{4}-\d{2}$", fy or "") else None
 
+    def units_of(r):
+        return [u.strip() for u in (r.get("applies_to_units") or "").split(",") if u.strip()] or list(units)
+
     def apply_row(target, r, name, basis, v):
-        for u in [u.strip() for u in (r.get("applies_to_units") or "").split(",") if u.strip()] or list(units):
+        for u in units_of(r):
             if u not in target:
                 continue
             if name.startswith("pers_employer_"):
@@ -193,6 +197,8 @@ def read_rates(hdr, rows, units, fy=""):
             elif name == "pers_pickup":
                 if target is rates:
                     pickup[u] = v / 100
+                else:
+                    target[u]["pers_pickup_pct"] = v / 100
             else:
                 line = {"pct": v / 100} if basis == "pct" else {"per_fte": v * (12 if basis == "per_month" else 1)}
                 if _num(r.get("wage_cap")):
@@ -207,19 +213,31 @@ def read_rates(hdr, rows, units, fy=""):
             errors.append(f"Rates line {name}: basis must be pct, per_fte or per_month, and a pct value is a percent from 0 to 100")
             continue
         ry = (r.get("fiscal_year") or "").strip()
-        if base_year and re.match(r"^\d{4}-\d{2}$", ry) and int(ry[:4]) > base_year:
-            later.setdefault(int(ry[:4]) - base_year + 1, []).append((r, name, basis, v))
-            continue
+        start, end = (int(ry[:4]), int(ry[:2] + ry[5:])) if re.match(r"^\d{4}-\d{2}$", ry) else (0, 0)
+        if ry and end <= start:
+            errors.append(f"Rates line {name}: fiscal_year must look like 2027-28, or be blank for the census year")
+        elif base_year and start > base_year:
+            later.setdefault(start - base_year + 1, []).append((r, name, basis, v))
+        elif base_year and ry and end <= base_year:     # 2025-27 still covers a 2026-27 census
+            past.append((ry, r, name, basis, v))
+        else:
+            now.append((r, name, basis, v))
+    have = {(u, name) for r, name, _, _ in now for u in units_of(r)}
+    for ry, r, name, basis, v in sorted(past, key=lambda x: x[0]):
         apply_row(rates, r, name, basis, v)
+        if any((u, name) not in have for u in units_of(r)):
+            warnings.append(f"Rates line {name}: no {fy} row, so the latest earlier rate is used ({ry} on file)")
+    for row in now:
+        apply_row(rates, *row)
     current = rates
     for y in sorted(later):
-        current = {u: {"pers_employer": dict(x["pers_employer"]), "lines": {k: dict(l) for k, l in x["lines"].items()}}
+        current = {u: {**x, "pers_employer": dict(x["pers_employer"]), "lines": {k: dict(l) for k, l in x["lines"].items()}}
                    for u, x in current.items()}
         for r, name, basis, v in later[y]:
             apply_row(current, r, name, basis, v)
         for u in units:
             rates[u].setdefault("by_year", {})[y] = current[u]
-    return rates, pickup, errors
+    return rates, pickup, errors, warnings
 
 
 def read_rules(rows, needed):
@@ -250,9 +268,10 @@ def build(census, rates_tab, rules_tab, snapshot, schedules, premiums, raw=b""):
     elif sched_years and fy not in sched_years:
         warnings.append(f"Snapshot: the salary schedules on file are for {', '.join(sorted(sched_years))}, not {fy}")
     units = sorted({r["unit"] for r in rows})
-    rates, pickup, e2 = read_rates(*rates_tab, units, fy)
+    rates, pickup, e2, w2 = read_rates(*rates_tab, units, fy)
     rules, e3 = read_rules(rules_tab[1], {(r["unit"], r["group"]) for r in rows})
     errors += e2 + e3
+    warnings += w2
     groups = {}
     for (u, g), rule in rules.items():
         if u not in units:

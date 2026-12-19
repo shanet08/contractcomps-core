@@ -60,10 +60,12 @@ def test_admin_adds_and_removes_users():
     assert users.load() == {}
 
 
-def test_decisions_are_private_unless_marked_and_can_be_switched_back(copy):
+def test_decisions_are_private_unless_marked_and_can_be_switched_back(copy, monkeypatch):
     users.set_user("Pat Lee", "long-password-1", "reviewer")
     auth = ("Pat Lee", "long-password-1")
     a, b = [x for x in web.load() if x["final"] == "ok" and x["clause"] == "holidays"][:2]
+    theirs = next(x for x in web.load() if x["final"] == "ok" and x["clause"] == "holidays" and x["college"] != a["college"])
+    monkeypatch.setattr(web, "HOME", a["college"])
     page = c.get("/?clause=holidays&view=records", auth=auth).text
     assert web.SHARE_LABEL in page and "what goes where" in page
     form = lambda r, **kw: {"file": r["file"], "clause": r["clause"], "group": r["group"], "decision": "accept", "back": "/", **kw}
@@ -80,5 +82,12 @@ def test_decisions_are_private_unless_marked_and_can_be_switched_back(copy):
     res = c.post("/review/share", data={"file": nb["file"], "clause": "holidays", "group": nb["group"],
                                         "quote_fp": nb["quote_fp"], "share": "", "back": "/"}, auth=auth, follow_redirects=False)
     assert res.status_code == 303 and web.rv.shareable(copy / "reviews.csv") == []
-    assert c.post("/review/share", data={"file": "x.pdf", "clause": "holidays", "group": "", "quote_fp": "0", "share": "yes"},
+    # another college's contract: no share box, and a forged share is ignored or refused
+    c.post("/review", data=form(theirs, share="yes"), auth=auth)
+    assert web.rv.shareable(copy / "reviews.csv") == []
+    nt = next(x for x in web.load() if (x["file"], x["clause"], x["group"]) == (theirs["file"], "holidays", theirs["group"]))
+    assert c.post("/review/share", data={"file": nt["file"], "clause": "holidays", "group": nt["group"],
+                                         "quote_fp": nt["quote_fp"], "share": "yes"}, auth=auth).status_code == 400
+    assert "another college's contract" in c.get("/?clause=holidays&view=records", auth=auth).text
+    assert c.post("/review/share", data={"file": "x.pdf", "clause": "holidays", "group": "", "quote_fp": "0", "share": ""},
                   auth=auth).status_code == 404

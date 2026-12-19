@@ -117,14 +117,16 @@ def test_census_rates_tab_is_prefilled_from_the_library(hub, monkeypatch):
 def test_only_decisions_marked_ok_to_share_reach_other_colleges(hub, monkeypatch, tmp_path):
     from contractcomps import reviews as rv
     shutil.copy(web.REVIEWS.parent / "extractions.csv", hub / "extractions.csv")
-    rec = next(r for r in web.load(hub / "extractions.csv") if r["final"] == "ok")
+    rec = next(r for r in web.load(hub / "extractions.csv") if r["final"] == "ok" and r["college"] == "Lane CC")
     other = next(r for r in web.load(hub / "extractions.csv") if r["final"] == "ok" and r["file"] != rec["file"])
+    rogue = next(r for r in web.load(hub / "extractions.csv") if r["final"] == "ok" and r["college"] == "Rogue CC")
+    monkeypatch.setattr(web, "HOME", "Lane CC")
     revs = tmp_path / "reviews.csv"
     monkeypatch.setattr(web, "REVIEWS", revs)
     with open(revs, "w", newline="", encoding="utf-8-sig") as fh:
         w = __import__("csv").DictWriter(fh, rv.FIELDS)
         w.writeheader()
-        for r, share in ((rec, "yes"), (other, "")):
+        for r, share in ((rec, "yes"), (other, ""), (rogue, "yes")):   # Rogue's contract: Lane can't share it
             w.writerow({"file": r["file"], "clause": r["clause"], "decision": "accept", "quote_fp": rv.fingerprint(r["quote"]),
                         "pdf_page": r["pdf_page"], "reviewer": "Pat Lee", "date": "2026-12-19", "note": "",
                         "quote": r["quote"], "group": r["group"], "share": share})
@@ -145,9 +147,11 @@ def test_only_decisions_marked_ok_to_share_reach_other_colleges(hub, monkeypatch
     shared = (hub / rv.SHARED_PATH).read_text()
     assert "Lane CC" in shared and "Pat Lee" not in shared and other["quote"][:40] not in shared
 
-    # the hub refuses a forged quote and a contract it does not hold
+    # the hub refuses a forged quote, a contract it does not hold, and another college's contract
     bad = [dict(sent["rows"][0], quote="made up"), dict(sent["rows"][0], file="nope.pdf")]
-    assert c.post("/library/reviews", headers={"x-library-token": "tok2"}, json={"rows": bad}).json() == {"kept": 0}
+    assert c.post("/library/reviews", headers={"x-library-token": "tok1"}, json={"rows": bad}).json() == {"kept": 0}
+    assert c.post("/library/reviews", headers={"x-library-token": "tok2"}, json={"rows": sent["rows"]}).json() == {"kept": 0}
+    c.post("/library/share_reviews", data={"admin": "adm"}, auth=AUTH)   # the forged send replaced Lane's set; send the real one again
 
     # another college pulls the release and sees the decision, credited to Lane CC, not to a person's name
     c.post("/library/publish", data={"admin": "adm"}, auth=AUTH)

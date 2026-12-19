@@ -788,10 +788,17 @@ SHARE_HELP = ("What goes where: every Confirm or Reject stays in this copy only,
               "A ticked decision can be sent to the shared contract library, where other colleges see it as coming from "
               "\"a reviewer at\" your college. It carries the contract name, the topic, confirm or reject, the quoted contract "
               "text, the page, the date and your note. Your name is never sent. Tick it only when your decision rests on the "
-              "contract's own words. Leave it unticked if it depends on how your college actually applies the clause, on "
+              "contract's own words. Only decisions on your own college's contracts can be shared; decisions on other "
+              "colleges' contracts always stay in this copy, because each college speaks only for its own contracts. "
+              "Leave it unticked if it depends on how your college actually applies the clause, on "
               "grievance or arbitration history, on bargaining plans, or on anything else that is not in the public text, or "
               "if your employer has not agreed that you may share work done on its time. You can switch any decision back "
               "to private later; it is then withdrawn from the library the next time this copy sends its shared decisions.")
+
+
+def own_contract(file):
+    """Sharing is limited to the home college's (CC_HOME) own contracts: a college speaks only for its own."""
+    return bool(HOME) and contract_label(file)[0] == HOME
 
 
 def share_box():
@@ -808,6 +815,8 @@ def review_buttons(r, request, back):
     ids += f'<input type="hidden" name="back" value="/?{escape(back)}">'
     if r.get("decision_source") == "local":
         shared = r.get("share") == "yes"
+        if not own_contract(r["file"]):
+            return "<span class='note'>Private: another college's contract, so this decision stays in this copy.</span>"
         return (f'<form method="post" action="/review/share" class="rv">{ids}'
                 f'<input type="hidden" name="quote_fp" value="{escape(r["quote_fp"])}">'
                 f'<input type="hidden" name="share" value="{"" if shared else "yes"}"><span class="note">'
@@ -816,12 +825,13 @@ def review_buttons(r, request, back):
                 + ("Keep private" if shared else "Mark OK to share") + "</button></form>")
     if r["final"] not in ("ok", "claude_accepted"):
         return ""
+    share = share_box() if own_contract(r["file"]) else ""
     return (f'<form method="post" action="/review" class="rv">{ids}<input type="hidden" name="decision" value="accept">'
             f'<button class="btn" title="Saved as confirmed by {escape(request.state.user)} with the date">Confirm</button> '
-            f'{share_box()}</form>'
+            f'{share}</form>'
             f'<details class="rv"><summary>Reject</summary><form method="post" action="/review">{ids}'
             f'<input type="hidden" name="decision" value="reject"><input name="note" required placeholder="Why (required)" size="28"> '
-            f'{share_box()} <button class="btn ghost">Reject</button></form></details>')
+            f'{share} <button class="btn ghost">Reject</button></form></details>')
 
 
 @app.post("/review")
@@ -849,7 +859,7 @@ async def review(request: Request):
         w.writerow({"file": r["file"], "clause": r["clause"], "decision": decision, "quote_fp": rv.fingerprint(r["quote"]),
                     "pdf_page": r["pdf_page"], "reviewer": request.state.user, "date": datetime.date.today().isoformat(),
                     "note": note, "quote": r["quote"], "group": r["group"],
-                    "share": "yes" if form.get("share") == "yes" else ""})
+                    "share": "yes" if form.get("share") == "yes" and own_contract(r["file"]) else ""})
     return RedirectResponse(_safe_back(str(form.get("back") or "/")), status_code=303)
 
 
@@ -860,6 +870,8 @@ async def review_share(request: Request):
         raise HTTPException(403, "Only a signed-in reviewer can change whether a decision is shared")
     form = await request.form()
     args = [str(form.get(k) or "") for k in ("file", "clause", "group", "quote_fp")]
+    if form.get("share") == "yes" and not own_contract(args[0]):
+        raise HTTPException(400, "Only decisions on your own college's contracts can be shared")
     if not REVIEWS.exists() or not rv.set_share(REVIEWS, *args, form.get("share") == "yes"):
         raise HTTPException(404, "No decision by a person in this copy with that contract, clause, group and quote")
     return RedirectResponse(_safe_back(str(form.get("back") or "/")), status_code=303)
@@ -2038,7 +2050,7 @@ def _save_meta(m):
 
 
 def library_page(msg="", warn=None):
-    n_share = len(rv.shareable(REVIEWS))
+    n_share = len(_shareable())
     kinds = "".join(f"<option value='{k}'>{escape(v)}</option>" for k, v in lib.KINDS.items())
     hub = os.environ.get("CC_LIBRARY_URL", "")
     warn_html = ""
@@ -2075,7 +2087,7 @@ Plan year <input name='plan_year' placeholder='2026-27' size='8'></p>
 <form class='panel' method='post' action='/library/share_reviews'><h3>Share review decisions</h3>
 <p>{n_share} review decision{'' if n_share == 1 else 's'} in this copy {'is' if n_share == 1 else 'are'} marked
 "{SHARE_LABEL}". Only those are sent. Everything else stays here: unmarked decisions, reviewer names, census, proposals,
-costing, scenarios and settings.</p>
+costing, scenarios and settings.{"" if HOME else " No home college is set on this copy (CC_HOME), so nothing can be shared."}</p>
 <p class='note'>{escape(SHARE_HELP)} Each send replaces what this copy sent before. Other colleges see the change after the
 library publishes its next release and they check for updates.</p>
 <p>Admin password <input type='password' name='admin'> <button class='btn'>Send marked decisions to the library</button></p></form>{queue}""")
@@ -2143,6 +2155,10 @@ async def library_submit(request: Request):
     return library_page(f"Sent {f.filename} to the library for review. Thank you.")
 
 
+def _shareable():
+    return [r for r in rv.shareable(REVIEWS) if own_contract(r["file"])]
+
+
 @app.post("/library/share_reviews")
 async def library_share_reviews(request: Request):
     form = await request.form()
@@ -2151,7 +2167,7 @@ async def library_share_reviews(request: Request):
     url, token = os.environ.get("CC_LIBRARY_URL", "").rstrip("/"), os.environ.get("CC_LIBRARY_TOKEN", "")
     if not url:
         return library_page("No library address is set on this copy (CC_LIBRARY_URL), so nothing was sent.")
-    rows = rv.shareable(REVIEWS)
+    rows = _shareable()
     try:
         r = httpx.post(url + "/library/reviews", headers={"x-library-token": token}, json={"rows": rows}, timeout=120)
         r.raise_for_status()
@@ -2176,6 +2192,7 @@ async def library_reviews_intake(request: Request):
         raise HTTPException(400, "Send JSON: {\"rows\": [...]}")
     if not isinstance(rows, list) or len(rows) > 20000:
         raise HTTPException(400, "rows must be a list of at most 20,000 decisions")
+    rows = [r for r in rows if isinstance(r, dict) and contract_label(str(r.get("file") or ""))[0] == college]   # own contracts only
     return {"kept": lib.add_shared_reviews(HERE, college, rows)}
 
 

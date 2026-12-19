@@ -18,7 +18,8 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Resp
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
 from contractcomps.taxonomy import BY_KEY, PAYMENT_TYPE_NOTES
-from contractcomps import instance, refemp
+from contractcomps import instance, refemp, users
+from contractcomps import reviews as rv
 
 HERE = Path(__file__).parent
 
@@ -30,7 +31,8 @@ SECTIONS = {"Wages": ["wage_increase", "step_schedule", "one_time_payment", "reo
             "Benefits": ["health_insurance", "retirement", "sick_leave", "vacation", "holidays"],
             "Contract topics": ["grievance", "layoff_bumping", "evaluation"]}
 CLAUSES = [x for xs in SECTIONS.values() for x in xs]
-HOME = os.environ.get("CC_HOME", "")   # the user's own college as the data spells it, for rank and gap
+HOME = os.environ.get("CC_HOME", "")
+REVIEWS = HERE / "reviews.csv"   # people's accept/reject decisions (run_extract.py reads the same file)   # the user's own college as the data spells it, for rank and gap
 # Claude-reviewed records show only when CC_SHOW_CLAUDE=1 (after a person's spot-check of Claude's calls passes).
 SHOWN = ("ok", "accepted", "sourced") + (("claude_accepted",) if os.environ.get("CC_SHOW_CLAUDE") == "1" else ())
 
@@ -41,6 +43,13 @@ TOKEN_ROUTES = {"/library/intake", "/library/release.zip", "/library/version.jso
 
 def check_password(request: Request, creds: HTTPBasicCredentials = Depends(security)):
     if request.url.path in TOKEN_ROUTES:
+        return
+    request.state.user, request.state.role = None, None
+    if users.load():   # named sign-ins: the shared password stops working once the first user is added
+        role = users.check(creds.username, creds.password) if creds else None
+        if not role:
+            raise HTTPException(401, "Wrong user name or password", headers={"WWW-Authenticate": "Basic"})
+        request.state.user, request.state.role = creds.username, role
         return
     pw = os.environ.get("CC_PASSWORD", "")
     if not pw or creds is None or not secrets.compare_digest(creds.password.encode(), pw.encode()):
@@ -92,6 +101,7 @@ def load(path=HERE / "extractions.csv", fixes_path=data_path("corrections.csv"),
         rows += [dict(r, final="sourced", source_url=r["source_url"] if r.get("source_url", "").startswith("https://") else "")
                  for r in csv.DictReader(open(extra_path, encoding="utf-8-sig"))]
     fixes = corrections(fixes_path)
+    people = rv.load(REVIEWS, None)
     for r in rows:
         r["college"], r["unit"] = contract_label(r["file"])
         r["unit_type"] = unit_type(r["file"])
@@ -100,6 +110,11 @@ def load(path=HERE / "extractions.csv", fixes_path=data_path("corrections.csv"),
             old = r["fields"].get(f)
             r["fields"][f] = v
             r["reviewer_note"] = "; ".join(x for x in (r.get("reviewer_note", ""), f"{f.replace('_', ' ')} corrected from {old} to {v}: {note}") if x)
+        if r["final"] != "sourced":   # a person's decision made since the last report rebuild applies now
+            d = rv.decision_for(f"{r['file']}|{r['clause']}|{r['group']}", r, people)
+            if d:
+                r.update(final="accepted" if d["decision"] == "accept" else "rejected", reviewer=d.get("reviewer", ""),
+                         review_date=d.get("date", ""), reviewer_note=d.get("note") or r.get("reviewer_note", ""))
         # no checker-matched page: fall back to the page the model cited
         r["page_cited_only"] = not r["pdf_page"] and bool(r.get("model_page"))
         if r["page_cited_only"]:
@@ -419,7 +434,7 @@ ol.steps{margin:6px 0;padding-left:22px}ol.steps li{margin:3px 0;font-size:14px}
 .conf{display:inline-flex;align-items:flex-end;gap:2px;vertical-align:-2px}.conf i{display:block;width:4px;background:#d5dbe3;border-radius:1px}
 .conf i.on{background:#257de0}.band{display:inline-block;padding:0 6px;border-radius:8px;font-size:11px;font-weight:600}
 .band.on{background:#d9f2e3;color:#17663a}.band.below{background:#fde2e1;color:#a11}.band.above{background:#dcecfb;color:#0b4f8a}
-.panel.aside{opacity:.55}
+.panel.aside{opacity:.55}form.rv,details.rv{display:inline-block;margin:6px 8px 0 0;font-size:13px}form.rv .btn{padding:3px 10px}
 footer{padding:16px 28px;font-size:12px;color:#8a93a0;max-width:1280px}"""
 
 
@@ -767,8 +782,49 @@ def overview(rows, colleges, kind, comps, mine, qs, keep):
             f'{scope_bar(qs, keep, kind, colleges, comps, mine)}<div class="tiles">{"".join(tiles)}</div>{topics}')
 
 
+def review_buttons(r, request, back):
+    """Confirm / reject for a signed-in reviewer, on records no person has decided yet."""
+    if request.state.role != "reviewer" or r["final"] not in ("ok", "claude_accepted"):
+        return ""
+    ids = "".join(f'<input type="hidden" name="{k}" value="{escape(r[k])}">' for k in ("file", "clause", "group"))
+    ids += f'<input type="hidden" name="back" value="/?{escape(back)}">'
+    return (f'<form method="post" action="/review" class="rv">{ids}<input type="hidden" name="decision" value="accept">'
+            f'<button class="btn">Confirm as {escape(request.state.user)}</button></form>'
+            f'<details class="rv"><summary>Reject</summary><form method="post" action="/review">{ids}'
+            f'<input type="hidden" name="decision" value="reject"><input name="note" required placeholder="Why (required)" size="28"> '
+            f'<button class="btn ghost">Reject</button></form></details>')
+
+
+@app.post("/review")
+async def review(request: Request):
+    """A signed-in reviewer's decision on one record, saved to reviews.csv under their name. It is tied to the
+    record's current quote (fingerprint), so a later re-extraction with a different quote goes back for review."""
+    if request.state.role != "reviewer":
+        raise HTTPException(403, "Only a signed-in reviewer can confirm or reject records")
+    form = await request.form()
+    decision = str(form.get("decision") or "")
+    note = str(form.get("note") or "").strip()[:500]
+    if decision not in rv.DECISIONS or (decision == "reject" and not note):
+        raise HTTPException(400, "Choose confirm, or reject with a reason")
+    key = tuple(str(form.get(k) or "") for k in ("file", "clause", "group"))
+    r = next((x for x in load() if (x["file"], x["clause"], x["group"]) == key and x["final"] in ("ok", "claude_accepted")), None)
+    if not r:
+        raise HTTPException(404, "No undecided record with that contract, clause and group")
+    import datetime
+    rv.ensure_group_column(REVIEWS)
+    new = not REVIEWS.exists()
+    with open(REVIEWS, "a", newline="", encoding="utf-8-sig" if new else "utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=rv.FIELDS)
+        if new:
+            w.writeheader()
+        w.writerow({"file": r["file"], "clause": r["clause"], "decision": decision, "quote_fp": rv.fingerprint(r["quote"]),
+                    "pdf_page": r["pdf_page"], "reviewer": request.state.user, "date": datetime.date.today().isoformat(),
+                    "note": note, "quote": r["quote"], "group": r["group"]})
+    return RedirectResponse(_safe_back(str(form.get("back") or "/")), status_code=303)
+
+
 @app.get("/", response_class=HTMLResponse)
-def home(clause: str = Query(""), payment_type: str = "", kind: str = "",
+def home(request: Request, clause: str = Query(""), payment_type: str = "", kind: str = "",
          c: list[str] = Query(default=[]), home: str = "", like: str = "1", view: str = "summary"):
     if clause and clause not in CLAUSES:
         raise HTTPException(404, "Unknown clause")
@@ -836,7 +892,7 @@ def home(clause: str = Query(""), payment_type: str = "", kind: str = "",
                 f'<div class="note">{escape(r["group"])}</div></td>{cells}'
                 f'<td><details><summary>{escape(source_text(r))}</summary><blockquote>{escape(r["quote"])}</blockquote>'
                 f'<a href="{pdf}" target="_blank">{"Open source" if r.get("source_url") else "Open PDF at this page"}</a></details>'
-                f'<div class="note {cls}">{escape(status_text(r))}</div></td></tr>')
+                f'<div class="note {cls}">{escape(status_text(r))}</div>{review_buttons(r, request, qs())}</td></tr>')
         body = (f"<table><thead><tr><th>College</th><th>Unit / group</th>{head}<th>Source</th></tr></thead>"
                 f"<tbody>{''.join(body_rows)}</tbody></table>")
     else:
@@ -1812,7 +1868,40 @@ placeholder='default for the provider'><datalist id='models'>{models}</datalist>
 ${instance.month_spend():,.2f} (estimate from list prices)</p>
 <p>Admin password <input name='admin' type='password'> <button class='btn' name='do' value='save'>Save</button>
 <button class='btn' name='do' value='test'>Save and test (one tiny paid call)</button></p></form>
-<div class='panel'><h3>Usage, last 20 calls</h3>{usage}<p><a href='/admin/usage.csv'>Download the full usage log</a></p></div>""")
+{users_panel()}<div class='panel'><h3>Usage, last 20 calls</h3>{usage}<p><a href='/admin/usage.csv'>Download the full usage log</a></p></div>""")
+
+
+def users_panel():
+    us = users.load()
+    rows = "".join(f"<tr><td>{escape(n)}</td><td>{escape(u['role'])}</td></tr>" for n, u in sorted(us.items()))
+    roles = "".join(f"<option>{r}</option>" for r in users.ROLES)
+    return (f"<form class='panel' method='post' action='/admin/users' autocomplete='off'><h3>Users</h3>"
+            f"<p class='note'>Each person signs in with their own name and password. Reviewers can confirm or reject records "
+            f"on a topic's Records tab, and their name and the date go on the decision; viewers can only read. Once the first "
+            f"user is added, the shared password stops working.</p>"
+            + (f"<table class='sum'><thead><tr><th>Name</th><th>Role</th></tr></thead><tbody>{rows}</tbody></table>" if rows
+               else "<p class='note'>No users yet: everyone signs in with the shared password.</p>")
+            + f"<p>Name <input name='name' size='20'> Password <input name='password' type='password' size='16' "
+              f"placeholder='10+ characters; blank to remove'> Role <select name='role'>{roles}</select></p>"
+              f"<p>Admin password <input name='admin' type='password'> <button class='btn' name='do' value='save'>Add or update</button> "
+              f"<button class='btn ghost' name='do' value='remove'>Remove user</button></p></form>")
+
+
+@app.post("/admin/users")
+async def admin_users(request: Request):
+    _admin_on()
+    form = await request.form()
+    if not _admin_ok(form):
+        return admin_page("Wrong admin password; nothing changed.")
+    name = str(form.get("name") or "").strip()
+    if form.get("do") == "remove":
+        users.remove(name)
+        return admin_page(f"Removed {name}." if name else "Name the user to remove.")
+    try:
+        users.set_user(name, str(form.get("password") or ""), str(form.get("role") or ""))
+    except ValueError as e:
+        return admin_page(str(e) + " Nothing changed.")
+    return admin_page(f"Saved {name}.")
 
 
 def _admin_on():
@@ -2174,7 +2263,7 @@ from contractcomps import peers
 
 
 def _safe_back(url):
-    return url if url.startswith("/") and not url.startswith("//") else "/peers"
+    return url if url.startswith("/") and not url.startswith(("//", "/\\")) else "/peers"
 
 
 def peer_links(link, comps):

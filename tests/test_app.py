@@ -355,3 +355,9 @@ def test_overview_splits_topics_into_their_own_screens():
     assert "Open PDF at this page" in recs and "Open PDF at this page" not in summ
     assert "Nothing is guessed" in c.get("/?clause=holidays&view=missing", auth=AUTH).text
     assert c.get("/?clause=holidays&view=nope", auth=AUTH).status_code == 404
+
+
+def test_accepted_records_name_who_confirmed_them():
+    r = {"final": "accepted", "reviewer_note": "", "reviewer": "Pat Lee", "review_date": "2026-12-05"}
+    assert web.status_text(r) == "Accepted by Pat Lee on 2026-12-05"
+    assert web.status_text({"final": "accepted", "reviewer_note": ""}) == "Accepted by a person (name not recorded)"

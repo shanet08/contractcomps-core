@@ -139,7 +139,8 @@ def status_text(r):
         return "Claude-reviewed: Claude read the quote and judged the values right; not yet checked by a person" + (
             f" ({r['reviewer_note']})" if r["reviewer_note"] else "")
     note = f" ({r['reviewer_note']})" if r["reviewer_note"] else ""
-    return "Accepted by Shane" + note
+    who = (r.get("reviewer") or "").strip() or "a person (name not recorded)"
+    return f"Accepted by {who}" + (f" on {r['review_date']}" if r.get("review_date") else "") + note
 
 
 CHECKS = {"machine-checked": "two model runs agree and the quote is on the cited page; not a person's check",

@@ -107,3 +107,59 @@ def test_step_dates_outside_year_one_or_in_the_past():
     y1, y2 = cc.project(p["rows"], p["groups"], years=2)
     assert y1["baseline"]["total"]["salary"] == 80000                    # neither moves in 2026-27
     assert abs(y2["baseline"]["total"]["salary"] - ((40000 * 2 + 42000 * 10) + (40000 + 42000 * 11)) / 12) < 0.02   # Sept; Aug
+
+
+def test_raise_limited_to_a_group_name_covers_every_unit():
+    p = profile([row("a", step=4, salary=43000)])
+    other = cc.project(p["rows"], p["groups"], 1, raises=[{"year": 1, "pct": 5.0, "groups": ["ft_faculty"]}])[0]
+    mine = cc.project(p["rows"], p["groups"], 1, raises=[{"year": 1, "pct": 5.0, "groups": ["classified"]}])[0]
+    assert other["ongoing_change"] == 0 and mine["scenario"]["total"]["salary"] == round(43000 * 1.05, 2)
+
+
+def test_blank_template_headers_load_when_filled():
+    import io, openpyxl
+    tabs = cs.read_xlsx(cs.template_xlsx())
+    assert tabs["census"][0] == HDR and tabs["unit rules"][0] == cs.RULE_FIELDS and tabs["census"][1] == []
+    wb = openpyxl.load_workbook(io.BytesIO(cs.template_xlsx()))
+    wb["Census"].append([row("a")[f] for f in HDR])
+    wb["Unit rules"].append(["U", "classified", 2, "july_1", 4, "N", 300])
+    for r in wb["Snapshot"].iter_rows(min_row=2):
+        r[1].value = {"snapshot_date": "2026-10-01", "fiscal_year": "2026-27"}.get(r[0].value, "x")
+    for r in wb["Rates"].iter_rows(min_row=2):
+        r[2].value = {"pers_employer_opsrp": 20, "pers_pickup": 6, "medicare": 1.45}.get(r[0].value)
+    buf = io.BytesIO(); wb.save(buf)
+    t = cs.read_xlsx(buf.getvalue())
+    snap = {r["field"]: r["value"] for r in t["snapshot"][1]}
+    p = cs.build(t["census"], t["rates"], t["unit rules"], snap, SCHED, PREM, raw=b"x")
+    assert not p["errors"], p["errors"]
+    assert p["groups"][("U", "classified")]["terms"]["opt_out_monthly"] == 300
+
+
+def test_new_top_step_and_pay_floor():
+    p = profile([row("a", step=4, salary=43000), row("b", step=1, salary=40000)])
+    y2 = cc.project(p["rows"], p["groups"], 2, new_top=[{"year": 2, "pct": 5.0}])[1]
+    # a at top (4) moves 2 payroll steps to a new top 5% above 43,000; b moves 1 -> 3 as usual
+    assert y2["scenario"]["total"]["salary"] == round(43000 * 1.05 + 42000, 2)
+    assert y2["baseline"]["total"]["salary"] == 43000 + 42000
+    y1 = cc.project(p["rows"], p["groups"], 1, floor={"amount": 41500, "groups": ["classified"]})[0]
+    assert y1["scenario"]["total"]["salary"] == 43000 + 41500
+    assert set(y1["scenario"]["classes"]) == {"U classified (no class)"}
+
+
+def test_later_fiscal_year_rate_changes_pers_from_that_year():
+    hdr = RATES[0] + ["fiscal_year"]
+    rates = (hdr, RATES[1] + [{"line": "pers_employer_opsrp", "basis": "pct", "value": "22", "fiscal_year": "2027-28"}])
+    p = cs.build((HDR, [row("a", step=4, salary=43000)]), rates, RULES, SNAP, SCHED, PREM, raw=b"x")
+    assert not p["errors"], p["errors"]
+    y1, y2, y3 = cc.project(p["rows"], p["groups"], 3)
+    assert y1["baseline"]["total"]["pers_employer"] == 43000 * 0.20
+    assert y2["baseline"]["total"]["pers_employer"] == y3["baseline"]["total"]["pers_employer"] == round(43000 * 0.22, 2)
+
+
+def test_annotated_unit_rule_headers_still_read():
+    hdr = [h if h not in ("steps_land", "health_prorated_by_fte") else f"{h} (note)" for h in cs.RULE_FIELDS]
+    rules = (hdr, [{"unit": "U", "group": "classified", "payroll_steps_per_year": "2", "steps_land (note)": "step_date",
+                    "top_payroll_step": "4", "health_prorated_by_fte (note)": "Y"}])
+    p = profile([row("a")], rules=rules)
+    g = p["groups"][("U", "classified")]
+    assert g["steps_land"] == "step_date" and g["terms"]["health_prorated"] is True

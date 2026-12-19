@@ -288,7 +288,9 @@ def suggested_levers(rep):
 
 def describe(levers, years):
     parts = [f"{years} year(s) from the census year"]
-    parts += [f"year {x['year']} raise {x['pct']:g}% from month {x.get('month') or 7}" for x in levers.get("raises", ())]
+    parts += [f"year {x['year']} raise {x['pct']:g}% from month {x.get('month') or 7}"
+              + (f" for {', '.join(g if isinstance(g, str) else ' '.join(g) for g in x['groups'])}" if x.get("groups") else "")
+              for x in levers.get("raises", ())]
     parts += [f"year {x['year']} lump sum ${x['amount']:,.0f}" + (" (top step only)" if x.get("top_only") else "")
               + ("" if x.get("pers", True) else " (not PERS-subject)") + (f" FTE >= {x['min_fte']:g}" if x.get("min_fte") else "")
               for x in levers.get("lumps", ())]
@@ -296,6 +298,11 @@ def describe(levers, years):
         parts.append("no step movement in year(s) " + ", ".join(map(str, sorted(levers["freeze"]))))
     if levers.get("health_cap"):
         parts.append("employer health cap $/month " + ", ".join(f"{k} {v:,.0f}" for k, v in levers["health_cap"].items()))
+    grp = lambda x: f" for {', '.join(x['groups'])}" if x.get("groups") else ""
+    parts += [f"from year {x['year']} a new top step {x['pct']:g}% above the old top{grp(x)}" for x in levers.get("new_top", ())]
+    if levers.get("floor"):
+        f = levers["floor"]
+        parts.append(f"from year {f.get('year', 1)} pay floor ${f['amount']:,.0f} per 1.0 FTE{grp(f)}")
     if levers.get("opt_out_monthly") is not None:
         parts.append(f"opt-out ${levers['opt_out_monthly']:,.0f}/month")
     return "; ".join(parts)
@@ -312,6 +319,11 @@ def census_cost(profile, years, levers):
             s = y["scenario"]["groups"].get(name, {})
             out = groups.setdefault(name, {"employees": g["employees"], "fte": g["fte"], "change": 0.0})
             out["change"] = round(out["change"] + s.get("total", 0) - g.get("total", 0), 2)
+    classes = {}
+    for y in res:
+        for name, g in y["baseline"]["classes"].items():
+            out = classes.setdefault(name, {"employees": g["employees"], "change": 0.0})
+            out["change"] = round(out["change"] + y["scenario"]["classes"].get(name, {}).get("total", 0) - g["total"], 2)
     missing = {}
     for g in res[0]["baseline"]["groups"].values():
         for k, v in g["missing"].items():
@@ -319,7 +331,7 @@ def census_cost(profile, years, levers):
     return {"years": [{"year": y["year"], "baseline": t(y["baseline"]), "scenario": t(y["scenario"]),
                        "ongoing": y["ongoing_change"], "one_time": y["one_time"], "change": round(t(y["scenario"]) - t(y["baseline"]), 2),
                        "by_line": y["change"]} for y in res],
-            "groups": groups, "missing": missing,
+            "groups": groups, "classes": classes, "missing": missing,
             "cite": f"Census as of {profile['date']} ({profile['fy']}), {len(profile['rows'])} rows, fingerprint "
                     f"{profile['fingerprint'][:12]}; scenario: {describe(levers, years)}",
             "warnings": len(profile["warnings"])}

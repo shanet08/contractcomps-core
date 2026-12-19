@@ -115,7 +115,8 @@ def test_scenarios_saved_and_costed_side_by_side():
         web.analyzer.census_cost = real
         web.CENSUS.pop("t1", None)
     assert "Side by side" in html and "Three: cost" in html and "Lump: cost" in html
-    assert calls[0][1]["raises"] == [{"year": 1, "pct": 3.0, "month": 7}] and calls[1][1]["lumps"][0]["amount"] == 1000.0
+    # listed by date, then name: Lump before Three
+    assert calls[1][1]["raises"] == [{"year": 1, "pct": 3.0, "month": 7}] and calls[0][1]["lumps"][0]["amount"] == 1000.0
     c.post("/scenarios/delete", data={"name": "Lump"}, auth=AUTH)
     assert set(web.saved_scenarios()) == {"Three"}
 
@@ -174,3 +175,64 @@ def test_search_flattens_each_page_once():
     pages = {"A.pdf": [dict(p) for p in PAGES["A.pdf"]]}
     search.search(pages, "sick")
     assert pages["A.pdf"][0]["_low"].startswith("article 9 sick leave")
+
+
+def test_group_raise_rows_replace_the_all_groups_raise():
+    form = {"years": "2", "raise1": "3", "raise1_pt_faculty": "5", "raise2_classified": "2"}
+    _, lev = web._levers(lambda k: form.get(k, ""))
+    assert lev["raises"] == [{"year": 1, "pct": 3.0, "month": 7, "groups": ["ft_faculty", "classified"]},
+                             {"year": 1, "pct": 5.0, "month": 7, "groups": ["pt_faculty"]},
+                             {"year": 2, "pct": 2.0, "month": 7, "groups": ["classified"]}]
+    assert "for pt_faculty" in web.analyzer.describe(lev, 2)
+
+
+def test_impact_cards_and_chart():
+    res = {"A": {"years": [{"year": 1, "scenario": 1_030_000.0, "change": 30_000.0}, {"year": 2, "scenario": 1_070_000.0, "change": 50_000.0}]}}
+    base = {1: 1_000_000.0, 2: 1_020_000.0}
+    html = web.impact_cards(base, res) + web.cost_chart(base, res)
+    assert "+$80K" in html and "$2.10M total over 2 year(s)" in html and "$2.02M" in html
+    assert html.count("<polyline") == 2 and "A, year 2: $1,070,000" in html and "Baseline" in html
+
+
+def test_every_scenario_field_has_a_tip():
+    html = c.get("/scenarios", auth=AUTH).text
+    form = html[html.index("New scenario"):]
+    import re
+    names = set(re.findall(r"name='([a-z0-9_]+)'", form))
+    missing = [n for n in names if not re.search(rf"title='[^']+' name='{n}'", form)]
+    assert missing == [], missing
+    assert form.count("class='tip'") >= 14
+
+
+def test_census_screen_fields_have_tips():
+    html = c.get("/census", auth=AUTH).text
+    for k in ("workbook", "snapshot_date", "fiscal_year", "source_report", "census_tab", "rates", "rules"):
+        assert web.escape(web.TIPS[k]) in html, k
+
+
+def test_census_template_download():
+    r = c.get("/census/template.xlsx", auth=AUTH)
+    assert r.status_code == 200 and r.content[:2] == b"PK" and "Census_Template_blank.xlsx" in r.headers["content-disposition"]
+    assert "/census/template.xlsx" in c.get("/census", auth=AUTH).text
+
+
+def test_bargaining_labels_order_and_new_levers():
+    c.post("/scenarios", data={"name": "Counter", "years": "2", "raise1": "2", "side": "college", "round": "1", "date": "2026-02-01",
+                               "top_pct": "3", "top_year": "2", "top_group": "classified", "floor": "40000"}, auth=AUTH)
+    c.post("/scenarios", data={"name": "Ask", "years": "2", "raise1": "5", "side": "union", "round": "1", "date": "2026-01-13"}, auth=AUTH)
+    assert "Date must be YYYY-MM-DD" in c.post("/scenarios", data={"name": "X", "date": "Jan 5"}, auth=AUTH).text
+    saved = web.saved_scenarios()
+    assert saved["Counter"]["side"] == "college" and saved["Counter"]["date"] == "2026-02-01"
+    html = c.get("/scenarios", auth=AUTH).text
+    assert html.index("Ask</td>") < html.index("Counter</td>") and "Union round 1 2026-01-13" in html
+    _, lev = web._levers(lambda k: str(saved["Counter"].get(k, "")))
+    assert lev["new_top"] == [{"year": 2, "pct": 3.0, "groups": ["classified"]}] and lev["floor"] == {"amount": 40000.0, "year": 1}
+    for n in ("Counter", "Ask"):
+        c.post("/scenarios/delete", data={"name": n}, auth=AUTH)
+
+
+def test_breakdown_combines_small_classes():
+    res = {"A": {"groups": {"U classified": {"employees": 9, "change": 900.0}},
+                 "classes": {"U classified C1": {"employees": 7, "change": 700.0}, "U classified C2": {"employees": 2, "change": 200.0}}}}
+    html = web.breakdown(res)
+    assert "U classified C1" in html and "C2" not in html and "other (groups under 5)" in html and "+200" in html

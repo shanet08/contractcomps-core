@@ -165,7 +165,7 @@ def check(hdr, rows, schedules=None, premiums=None):
         if len(errors) == n_errors:
             pt = group == "pt_faculty" and nums["pt_annual_units"] and nums["pt_rate"]
             clean.append({
-                "row_code": code, "unit": r["unit"], "group": group, "level": level, "payroll_step": step,
+                "row_code": code, "unit": r["unit"], "group": group, "classification": r.get("classification") or "", "level": level, "payroll_step": step,
                 "off_schedule": off or not sched, "fte": fte, "extra_pay": nums["recurring_extra_pay"],
                 "salary": nums["pt_annual_units"] * nums["pt_rate"] if pt else sal,
                 "step_month": int(nsd[5:7]) if nsd and MONTH.match(nsd[:7]) else None, "next_step": nsd[:7],
@@ -176,9 +176,29 @@ def check(hdr, rows, schedules=None, premiums=None):
     return clean, errors, warnings
 
 
-def read_rates(hdr, rows, units):
-    """({unit: engine rates}, {unit: PERS pickup share}, errors). Values in pct are percents: 1.45 = 1.45%."""
+def read_rates(hdr, rows, units, fy=""):
+    """({unit: engine rates}, {unit: PERS pickup share}, errors). Values in pct are percents: 1.45 = 1.45%.
+    A row whose fiscal_year is later than the census year `fy` changes that line from that year on: it goes into
+    rates[unit]["by_year"][scenario year] (a full rates dict), e.g. the 2027-29 PERS employer rate."""
     rates, pickup, errors = {u: {"pers_employer": {}, "lines": {}} for u in units}, {}, []
+    later = {}      # {scenario year: [row]}
+    base_year = int(fy[:4]) if re.match(r"^\d{4}-\d{2}$", fy or "") else None
+
+    def apply_row(target, r, name, basis, v):
+        for u in [u.strip() for u in (r.get("applies_to_units") or "").split(",") if u.strip()] or list(units):
+            if u not in target:
+                continue
+            if name.startswith("pers_employer_"):
+                target[u]["pers_employer"][name[len("pers_employer_"):]] = v / 100
+            elif name == "pers_pickup":
+                if target is rates:
+                    pickup[u] = v / 100
+            else:
+                line = {"pct": v / 100} if basis == "pct" else {"per_fte": v * (12 if basis == "per_month" else 1)}
+                if _num(r.get("wage_cap")):
+                    line["cap"] = _num(r["wage_cap"])
+                target[u]["lines"][name] = line
+
     for r in rows:
         name, basis, v = (r.get("line") or "").strip(), (r.get("basis (pct / per_fte / per_month)") or r.get("basis") or "").strip(), _num(r.get("value"))
         if not name or r.get("value") in (None, ""):
@@ -186,19 +206,19 @@ def read_rates(hdr, rows, units):
         if v is None or basis not in ("pct", "per_fte", "per_month") or (basis == "pct" and not 0 <= v <= 100):
             errors.append(f"Rates line {name}: basis must be pct, per_fte or per_month, and a pct value is a percent from 0 to 100")
             continue
-        apply = [u.strip() for u in (r.get("applies_to_units") or "").split(",") if u.strip()] or list(units)
-        for u in apply:
-            if u not in rates:
-                continue
-            if name.startswith("pers_employer_"):
-                rates[u]["pers_employer"][name[len("pers_employer_"):]] = v / 100
-            elif name == "pers_pickup":
-                pickup[u] = v / 100
-            else:
-                line = {"pct": v / 100} if basis == "pct" else {"per_fte": v * (12 if basis == "per_month" else 1)}
-                if _num(r.get("wage_cap")):
-                    line["cap"] = _num(r["wage_cap"])
-                rates[u]["lines"][name] = line
+        ry = (r.get("fiscal_year") or "").strip()
+        if base_year and re.match(r"^\d{4}-\d{2}$", ry) and int(ry[:4]) > base_year:
+            later.setdefault(int(ry[:4]) - base_year + 1, []).append((r, name, basis, v))
+            continue
+        apply_row(rates, r, name, basis, v)
+    current = rates
+    for y in sorted(later):
+        current = {u: {"pers_employer": dict(x["pers_employer"]), "lines": {k: dict(l) for k, l in x["lines"].items()}}
+                   for u, x in current.items()}
+        for r, name, basis, v in later[y]:
+            apply_row(current, r, name, basis, v)
+        for u in units:
+            rates[u].setdefault("by_year", {})[y] = current[u]
     return rates, pickup, errors
 
 
@@ -206,6 +226,7 @@ def read_rules(rows, needed):
     """{(unit, group): rule} for every (unit, group) in the census, plus errors."""
     rules, errors = {}, []
     for r in rows:
+        r = {k.split(" ")[0]: v for k, v in r.items()}     # "steps_land (july_1 / step_date)" reads as steps_land
         if r.get("unit") and r.get("group"):
             rules[(r["unit"], r["group"])] = r
     for key in sorted(needed):
@@ -229,7 +250,7 @@ def build(census, rates_tab, rules_tab, snapshot, schedules, premiums, raw=b""):
     elif sched_years and fy not in sched_years:
         warnings.append(f"Snapshot: the salary schedules on file are for {', '.join(sorted(sched_years))}, not {fy}")
     units = sorted({r["unit"] for r in rows})
-    rates, pickup, e2 = read_rates(*rates_tab, units)
+    rates, pickup, e2 = read_rates(*rates_tab, units, fy)
     rules, e3 = read_rules(rules_tab[1], {(r["unit"], r["group"]) for r in rows})
     errors += e2 + e3
     groups = {}
@@ -289,3 +310,54 @@ def combine_small(groups):
     if other:
         out[f"other (groups under {SMALL})"] = other
     return out
+
+
+GUIDE = {"row_code": "Any unique made-up code (a row number is fine). Never an employee ID.",
+         "unit": "Bargaining unit name; must match the Unit rules tab and the pay schedule file",
+         "group": "ft_faculty, pt_faculty or classified", "classification": "Optional. Job class or title code",
+         "level": "Schedule level or range, as on the pay schedule", "payroll_step": "Step code, as on the pay schedule",
+         "off_schedule": "Optional. Y if red-circled or off schedule", "pay_basis": "12_month, 10_month or hourly",
+         "fte": "0 to 1.0", "annual_base_salary": "Annual base pay, FTE-adjusted, rounded to the dollar",
+         "next_step_date": "Optional. YYYY-MM", "hire_month": "Optional. YYYY-MM",
+         "recurring_extra_pay": "Optional. Annual $ of stipends, differentials, longevity",
+         "pt_annual_units": "PT faculty: annual load units or contact hours", "pt_rate": "PT faculty: $ per unit or hour",
+         "benefit_eligible": "Y or N", "medical_plan": "Plan name exactly as on the rate sheet", "dental_plan": "As on the rate sheet",
+         "vision_plan": "As on the rate sheet", "coverage_tier": "ee_only, ee_spouse, ee_children, family or waived",
+         "pers_tier": "tier1_2, opsrp or not_member", "status": "Optional. active, leave_without_pay, sabbatical or vacant_budgeted"}
+RATE_LINES = ["pers_employer_tier1_2", "pers_employer_opsrp", "pers_pickup", "social_security", "medicare", "unemployment",
+              "workers_comp"]
+
+
+def template_xlsx():
+    """Blank census workbook (README, Census, Snapshot, Rates, Unit rules) whose headers are exactly what build() reads."""
+    import openpyxl
+    from openpyxl.styles import Font
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "README"
+    for line in ["ContractComps employee census template (blank). Employer data once filled in: keep it on the employer's systems.",
+                 "No names, employee IDs, SSNs, birth dates, addresses or demographics. Do not add or rename columns: extra columns stop the load.",
+                 "Fill Census (one row per employee or budgeted vacancy), Snapshot, Rates and Unit rules, then upload this file on the Employee census screen.",
+                 "Rates: pct values are percents (1.45 means 1.45%). per_fte is $ per FTE per year; per_month is $ per FTE per month.",
+                 "Unit rules: one row per unit and group in the census. steps_land is july_1 or step_date; health_prorated_by_fte is Y or N.",
+                 "", "Census column guide:"]:
+        ws.append([line])
+    for f in FIELDS:
+        ws.append([f, "required" if f in REQUIRED else "optional", GUIDE.get(f, "")])
+    ws.column_dimensions["A"].width = 24
+    ws.column_dimensions["C"].width = 70
+    for title, rows in [("Census", [FIELDS]),
+                        ("Snapshot", [["field", "value", "help"], ["snapshot_date", "", "YYYY-MM-DD, the date the payroll report was run"],
+                                      ["fiscal_year", "", "e.g. 2026-27"], ["source_report", "", "Which report the rows came from"]]),
+                        ("Rates", [["line", "basis", "value", "wage_cap", "applies_to_units", "fiscal_year", "source"]]
+                         + [[x, "pct"] for x in RATE_LINES]),
+                        ("Unit rules", [RULE_FIELDS])]:
+        s = wb.create_sheet(title)
+        for r in rows:
+            s.append(r)
+        for c in s[1]:
+            c.font = Font(bold=True)
+        s.freeze_panes = "A2"
+    out = io.BytesIO()
+    wb.save(out)
+    return out.getvalue()

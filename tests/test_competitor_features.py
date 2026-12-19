@@ -191,3 +191,13 @@ def test_impact_cards_and_chart():
     html = web.impact_cards(base, res) + web.cost_chart(base, res)
     assert "+$80K" in html and "$2.10M total over 2 year(s)" in html and "$2.02M" in html
     assert html.count("<polyline") == 2 and "A, year 2: $1,070,000" in html and "Baseline" in html
+
+
+def test_every_scenario_field_has_a_tip():
+    html = c.get("/scenarios", auth=AUTH).text
+    form = html[html.index("New scenario"):]
+    import re
+    names = set(re.findall(r"name='([a-z0-9_]+)'", form))
+    missing = [n for n in names if f"name='{n}' title=" not in form]
+    assert missing == [], missing
+    assert form.count("class='tip'") >= 14

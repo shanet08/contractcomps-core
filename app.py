@@ -327,6 +327,10 @@ def fy(y):
 CSS = """.cards{display:flex;flex-wrap:wrap;gap:12px;margin:8px 0 12px}.card{background:#fff;border:1px solid #e1e4e8;border-radius:8px;padding:10px 14px;min-width:170px}
 .card .big{font-size:26px;font-weight:600;color:#191919}.legend .lg{margin-right:14px;font-size:13px}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.tip{display:inline-block;position:relative;width:15px;height:15px;line-height:15px;margin-left:4px;border-radius:50%;
+background:#e3e8ef;color:#1f3a5f;font-size:11px;font-weight:700;text-align:center;cursor:help;vertical-align:1px}
+.tip:hover::after,.tip:focus::after{content:attr(data-tip);position:absolute;left:0;top:20px;z-index:5;width:260px;padding:8px 10px;
+background:#1c2430;color:#fff;font-weight:400;font-size:12px;line-height:1.4;text-align:left;border-radius:6px;white-space:normal}
 table.raises{width:auto}table.raises td,table.raises th{padding:3px 6px}
 body{font:15px/1.45 system-ui,sans-serif;margin:0;color:#1c2430;background:#f6f7f9}
 header{background:#1f3a5f;color:#fff;padding:14px 24px}header h1{margin:0;font-size:20px}
@@ -2288,6 +2292,44 @@ LEVER_FIELDS = (["years"] + [f"raise{y}{sfx}" for y in range(1, 7) for sfx in ["
 SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]   # dataviz palette, fixed order
 
 
+TIPS = {
+    "name": "A short label you will recognise in the list and on the chart, e.g. 'Union proposal 1, Jan 13' or 'College counter 2'.",
+    "years": "How many fiscal years (July to June) to cost, 1 to 6. Year 1 is the fiscal year of the loaded census.",
+    "raise": "Across-the-board percentage raise to the salary schedule in that year, e.g. 3 for 3%. Raises compound: "
+             "3 in year 1 and 3 in year 2 is 6.09% by year 2. Leave blank for no raise.",
+    "raise_group": "Raise % for this group only in that year. When filled, it replaces the All groups raise for this group; "
+                   "blank means the group gets the All groups raise.",
+    "raise_from": "The year the first raise takes effect. Usually 1. That year's raise can start mid-year (next box); "
+                  "later raises start July 1.",
+    "month": "Month the first raise takes effect. A January start costs about half a year of the raise in that year.",
+    "lump": "One-time payment per employee in dollars (e.g. a ratification bonus). Prorated by FTE; not added to the salary "
+            "schedule, so it does not carry into later years.",
+    "lump_year": "Which year of the scenario the lump sum is paid.",
+    "lump_min_fte": "Only employees at or above this FTE get the lump sum, e.g. 0.5. Blank = everyone. Budgeted vacancies never get it.",
+    "lump_top": "Tick to pay the lump sum only to employees at the top step of their schedule (a top-step payment).",
+    "lump_pers": "Whether PERS contributions are owed on the lump sum. Confirm with payroll; yes is the cautious default.",
+    "freeze": "Years with no step movement, e.g. 2, or 2 3 for two years. Raises still apply.",
+    "cap": "Most the college pays per month toward medical premiums for each coverage tier. The employee pays any premium "
+           "above it. Blank = current contract terms.",
+    "opt_out": "Monthly cash paid to an employee who waives college medical coverage. Blank = current contract amount.",
+}
+
+
+def tip(key):
+    """A '?' that shows TIPS[key] on hover, keyboard focus or tap (phones have no hover)."""
+    return f"<span class='tip' tabindex='0' role='note' aria-label='{escape(TIPS[key])}' data-tip='{escape(TIPS[key])}'>?</span>"
+
+
+def with_tips(html):
+    """Also put each field's tip in its title, so hovering the box itself explains it."""
+    for name in set(re.findall(r"name='([a-z0-9_]+)'", html)):
+        key = ("raise_group" if "_" in name else "raise") if name.startswith("raise") and name != "raise_from" else \
+              "cap" if name.startswith("cap_") else name
+        if key in TIPS:
+            html = html.replace(f"name='{name}'", f"name='{name}' title='{escape(TIPS[key])}'")
+    return html
+
+
 def _money(v):
     return f"${v / 1e6:,.2f}M" if abs(v) >= 1e6 else f"${v / 1e3:,.0f}K" if abs(v) >= 1e3 else f"${v:,.0f}"
 
@@ -2400,22 +2442,22 @@ def scenarios_page(request: Request, census: str = "", s: list[str] = Query(defa
     month_opts = "".join(f"<option value='{(k + 6) % 12 + 1}'>{m}</option>" for k, m in enumerate(FY_MONTHS))
     raise_inputs = ("<table class='raises'><thead><tr><th>Raise %</th>" + "".join(f"<th>Year {y}</th>" for y in range(1, 7))
                     + "</tr></thead><tbody>" + "".join(
-                        f"<tr><td>{label}</td>" + "".join(f"<td><input name='raise{y}{sfx}' size='4'></td>" for y in range(1, 7)) + "</tr>"
+                        f"<tr><td>{label}{tip('raise' if not sfx else 'raise_group')}</td>" + "".join(f"<td><input name='raise{y}{sfx}' size='4'></td>" for y in range(1, 7)) + "</tr>"
                         for sfx, label in [("", "All groups"), *((f"_{g}", l) for g, l in RAISE_GROUPS.items())])
                     + "</tbody></table><p class='note'>A group's own row replaces the All groups raise for that group in that year.</p>")
     return page("Scenarios", f"""<p><a href="/">Back to comparisons</a> · <a href="/census">Employee census</a></p>{err}{run}{result}
 <div class='panel'><h2>Saved scenarios</h2><p class='note'>A scenario is a set of inputs (raises, a lump sum, step freeze, health caps),
 not employee data. Saved on this computer only (scenarios.json in the app's data folder), never in the repository.</p>
 <table><thead><tr><th>Name</th><th>Inputs</th><th></th></tr></thead><tbody>{listing}</tbody></table></div>
-<form class='panel' method='post' action='/scenarios'><h3>New scenario</h3>
-<p>Name <input name='name' size='30' placeholder='e.g. 3% / 3% with $1,000 ratification'> years <input name='years' size='2' value='3'></p>
-{raise_inputs}<p>First raise starts in year <input name='raise_from' size='2' value='1'> month <select name='month'>{month_opts}</select></p>
-<p>Lump sum $<input name='lump' size='7'> in year <input name='lump_year' size='2' value='1'> minimum FTE <input name='lump_min_fte' size='4'>
-<label><input type='checkbox' name='lump_top' value='1'> top step only</label> PERS-subject <select name='lump_pers'><option value='yes'>yes</option>
+{with_tips(f"""<form class='panel' method='post' action='/scenarios'><h3>New scenario</h3>
+<p>Name{tip('name')} <input name='name' size='30' placeholder='e.g. 3% / 3% with $1,000 ratification'> years{tip('years')} <input name='years' size='2' value='3'></p>
+{raise_inputs}<p>First raise starts in year{tip('raise_from')} <input name='raise_from' size='2' value='1'> month{tip('month')} <select name='month'>{month_opts}</select></p>
+<p>Lump sum ${tip('lump')}<input name='lump' size='7'> in year{tip('lump_year')} <input name='lump_year' size='2' value='1'> minimum FTE{tip('lump_min_fte')} <input name='lump_min_fte' size='4'>
+<label><input type='checkbox' name='lump_top' value='1'> top step only</label>{tip('lump_top')} PERS-subject{tip('lump_pers')} <select name='lump_pers'><option value='yes'>yes</option>
 <option value='no'>no</option></select></p>
-<p>No step movement in year(s) <input name='freeze' size='6' placeholder='e.g. 2'> · employer health cap $/month: employee
+<p>No step movement in year(s){tip('freeze')} <input name='freeze' size='6' placeholder='e.g. 2'> · employer health cap $/month{tip('cap')}: employee
 <input name='cap_ee_only' size='5'> +spouse <input name='cap_ee_spouse' size='5'> +children <input name='cap_ee_children' size='5'>
-family <input name='cap_family' size='5'> · opt-out $/month <input name='opt_out' size='5'></p><button class='btn'>Save scenario</button></form>""")
+family <input name='cap_family' size='5'> · opt-out $/month{tip('opt_out')} <input name='opt_out' size='5'></p><button class='btn'>Save scenario</button></form>""")}""")
 
 
 @app.post("/scenarios")

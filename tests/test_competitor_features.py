@@ -236,3 +236,13 @@ def test_breakdown_combines_small_classes():
                  "classes": {"U classified C1": {"employees": 7, "change": 700.0}, "U classified C2": {"employees": 2, "change": 200.0}}}}
     html = web.breakdown(res)
     assert "U classified C1" in html and "C2" not in html and "other (groups under 5)" in html and "+200" in html
+
+
+def test_head_to_head_compares_with_the_earliest_scenario():
+    yr = lambda y, s, ch, ot=0.0: {"year": y, "scenario": s, "change": ch, "one_time": ot, "ongoing": ch - ot}
+    res = {"Union ask": {"years": [yr(1, 1_050_000.0, 50_000.0), yr(2, 1_100_000.0, 80_000.0)]},
+           "Counter": {"years": [yr(1, 1_020_000.0, 20_000.0, 5_000.0), yr(2, 1_040_000.0, 20_000.0)]}}
+    html = web.head_to_head(res)
+    assert "against <b>Union ask</b>" in html and "-2.9% lower" in html and "Difference over the term vs. Union ask" in html
+    assert "gap down'>-$90,000" in html and "$5,000" in html
+    assert web.head_to_head({"Only": res["Counter"]}) == ""

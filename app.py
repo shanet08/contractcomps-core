@@ -387,6 +387,9 @@ details summary{cursor:pointer;color:#1f3a5f}blockquote{margin:6px 0;padding:6px
 button.btn{border:0;font:inherit;cursor:pointer}nav.toggle a{border-radius:16px}
 tr.home td{background:#fff4d6;font-weight:600}tr.cls th{background:#eef2f6;text-align:left}.rl{margin:6px 0}
 ins{background:#fff3a0;text-decoration:none}del{color:#a11}
+td.num,th.num{text-align:right}td.ref{background:#f3f6fa}.up{color:#a11;font-size:12px}.down{color:#17663a;font-size:12px}
+tr.bottom td{border-top:2px solid #1f3a5f}.gap{display:inline-block;padding:3px 10px;border-radius:4px;color:#fff;font-size:14px;font-weight:600}
+.gap.up{background:#c0392b}.gap.down{background:#1e8449}
 footer{padding:16px 24px;font-size:12px;color:#5a6472}"""
 
 
@@ -2501,6 +2504,47 @@ def impact_cards(base, res):
     return f"<div class='cards'>{''.join(cards)}</div>"
 
 
+def _vs(v, ref):
+    """'+4.2% higher' / '-1.0% lower' against the reference value, green when cheaper for the employer, red when dearer."""
+    if not ref or abs(v - ref) < 0.5:
+        return ""
+    pct = (v - ref) / abs(ref) * 100
+    return f"<span class='{'up' if pct > 0 else 'down'}'>{pct:+.1f}% {'higher' if pct > 0 else 'lower'}</span> "
+
+
+def head_to_head(res):
+    """Scenarios as columns, the same rows down the side, each compared with the first (earliest) scenario.
+    Bottom row: the difference over the whole term. Totals only."""
+    names = list(res)
+    if len(names) < 2:
+        return ""
+    ref = res[names[0]]
+    years = max(len(r["years"]) for r in res.values())
+    val = lambda r, y: next((x["scenario"] for x in r["years"] if x["year"] == y), None)
+    tot = lambda r, k: sum(x[k] for x in r["years"])
+    rows = [(f"Year {y} cost", lambda r, y=y: val(r, y), lambda y=y: val(ref, y)) for y in range(1, years + 1)]
+    rows += [("Total over the term", lambda r: tot(r, "scenario"), lambda: tot(ref, "scenario")),
+             ("Fiscal impact (vs. steps as usual)", lambda r: tot(r, "change"), lambda: tot(ref, "change")),
+             ("One-time payments", lambda r: tot(r, "one_time"), None),
+             ("Ongoing cost added in the last year", lambda r: r["years"][-1]["ongoing"], None)]
+    head = "".join(f"<th class='num'>{escape(n)}</th>" for n in names)
+    body = ""
+    for label, get, refget in rows:
+        cells = ""
+        for i, r in enumerate(res.values()):
+            v = get(r)
+            note = _vs(v, refget()) if refget and i and v is not None and refget() is not None else ""
+            cells += f"<td class='num{' ref' if i == 0 else ''}'>{note}{'–' if v is None else f'${v:,.0f}'}</td>"
+        body += f"<tr><td>{label}</td>{cells}</tr>"
+    diff = "".join("<td class='num ref'></td>" if i == 0 else
+                   f"<td class='num'><span class='gap {'up' if d > 0 else 'down'}'>{'+' if d >= 0 else '-'}${abs(d):,.0f}</span></td>"
+                   for i, d in enumerate(tot(r, "scenario") - tot(ref, "scenario") for r in res.values()))
+    body += f"<tr class='bottom'><td><b>Difference over the term vs. {escape(names[0])}</b></td>{diff}</tr>"
+    return (f"<h3>Head to head</h3><p class='note'>Each scenario against <b>{escape(names[0])}</b> (the earliest dated). "
+            f"Red = costs the college more, green = costs less.</p>"
+            f"<table class='h2h'><thead><tr><th></th>{head}</tr></thead><tbody>{body}</tbody></table>")
+
+
 def _scen_path():
     return instance.data_dir() / "scenarios.json"
 
@@ -2552,6 +2596,7 @@ def scenarios_page(request: Request, census: str = "", s: list[str] = Query(defa
             result = (f"<div class='panel'><h2>Side by side</h2>{impact_cards(base, res)}{cost_chart(base, res)}"
                       f"<p class='note'>Totals only; nothing per employee. Baseline = steps "
                       f"as usual under current terms. Change and fiscal impact = scenario minus baseline, including one-time payments.</p>"
+                      f"{head_to_head(res)}<h3>By year</h3>"
                       f"<table><thead><tr><th>Year</th><th>Baseline</th>{head}</tr></thead><tbody>{body}</tbody></table>"
                       f"<ul class='note'>{notes}</ul>{breakdown(res)}</div>")
     copts = "".join(f"<option value='{cid}'{' selected' if cid == census else ''}>As of {escape(p['date'])} ({escape(p['fy'])}), "

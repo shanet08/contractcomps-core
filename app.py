@@ -789,7 +789,7 @@ def review_buttons(r, request, back):
     ids = "".join(f'<input type="hidden" name="{k}" value="{escape(r[k])}">' for k in ("file", "clause", "group"))
     ids += f'<input type="hidden" name="back" value="/?{escape(back)}">'
     return (f'<form method="post" action="/review" class="rv">{ids}<input type="hidden" name="decision" value="accept">'
-            f'<button class="btn">Confirm as {escape(request.state.user)}</button></form>'
+            f'<button class="btn" title="Saved as confirmed by {escape(request.state.user)}, with today's date">Confirm</button></form>'
             f'<details class="rv"><summary>Reject</summary><form method="post" action="/review">{ids}'
             f'<input type="hidden" name="decision" value="reject"><input name="note" required placeholder="Why (required)" size="28"> '
             f'<button class="btn ghost">Reject</button></form></details>')

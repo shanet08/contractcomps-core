@@ -36,8 +36,8 @@ def test_reviewer_confirms_a_record_under_their_name(copy):
     users.set_user("Sam Roe", "long-password-2", "viewer")
     r = next(x for x in web.load() if x["final"] == "ok" and x["clause"] == "holidays")
     url = f"/?clause=holidays&view=records"
-    assert "Confirm as Pat Lee" in c.get(url, auth=("Pat Lee", "long-password-1")).text
-    assert "Confirm as" not in c.get(url, auth=("Sam Roe", "long-password-2")).text
+    assert "confirmed by Pat Lee" in c.get(url, auth=("Pat Lee", "long-password-1")).text
+    assert "confirmed by" not in c.get(url, auth=("Sam Roe", "long-password-2")).text
     form = {"file": r["file"], "clause": r["clause"], "group": r["group"], "decision": "accept", "back": "//evil"}
     assert c.post("/review", data=form, auth=("Sam Roe", "long-password-2")).status_code == 403
     assert c.post("/review", data=dict(form, decision="reject"), auth=("Pat Lee", "long-password-1")).status_code == 400

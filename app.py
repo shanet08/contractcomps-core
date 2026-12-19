@@ -605,7 +605,7 @@ def range_bar(nums, marks=()):
     W, L, R = 320, 10, 10
     x = lambda v: L + (W - L - R) * ((v - lo) / (hi - lo) if hi > lo else 0.5)
     lab = lambda v, anchor, y=14: f"<text x='{x(v):.1f}' y='{y}' font-size='10' fill='#5a6472' text-anchor='{anchor}'>{v:,.4g}</text>"
-    dots = "".join(f"<circle cx='{x(m):.1f}' cy='30' r='6' fill='#f47230' stroke='#fff' stroke-width='2'><title>Home: {m:g}</title></circle>"
+    dots = "".join(f"<circle cx='{x(m):.1f}' cy='30' r='6' fill='#f47230' stroke='#fff' stroke-width='2'><title>Marked: {m:g}</title></circle>"
                    for m in marks)
     return (f"<svg viewBox='0 0 {W} 52' role='img' aria-label='Range {lo:g} to {hi:g}, median {med:g}' style='width:100%;max-width:{W}px'>"
             f"<line x1='{x(lo):.1f}' x2='{x(hi):.1f}' y1='30' y2='30' stroke='#9bb0c9'/>"
@@ -616,13 +616,13 @@ def range_bar(nums, marks=()):
             f"<text x='{x(hi):.1f}' y='50' font-size='10' fill='#5a6472' text-anchor='end'>{hi:,.4g}</text>{dots}</svg>")
 
 
-def comparator_card(label, nums, mine, rank):
+def comparator_card(label, nums, mine, rank, who="Home"):
     """Headline card for one figure and peer class: comparator median, the home value, its rank, and a range bar."""
     med = statistics.median(nums)
     vals = " / ".join(f"{n:g} {band_html(n, med)}" for _, n in mine) or "–"
     ranks = " / ".join(f"{rank(n)} of {len(nums)}" for _, n in mine) or "–"
     return (f"<div class='card ccard'><div class='note'>{escape(label)}</div><div class='trio'><div><div class='note'>Comparator median</div>"
-            f"<b>{med:g}</b></div><div><div class='note'>Home</div><b>{vals}</b></div><div><div class='note'>Rank</div><b>{ranks}</b>"
+            f"<b>{med:g}</b></div><div><div class='note'>{escape(who)}</div><b>{vals}</b></div><div><div class='note'>Rank</div><b>{ranks}</b>"
             f"</div></div>{range_bar(nums, [n for _, n in mine])}</div>")
 
 
@@ -647,7 +647,7 @@ def topic_html(shown, clause, home=None, like=True):
         card = "<br>".join(f"{escape(r['unit'])} ({escape(r['group'])}): <b>{n:g}</b>, rank {rank(n)} "
                            f"of {len(nums)}, {n - med:+g} vs median {band_html(n, med)} <span class='note'>({check_label(r)})</span>" for r, n in mine)
         if mine:
-            cards.append(comparator_card(label, nums, mine, rank))
+            cards.append(comparator_card(label, nums, mine, rank, home))
         out.append(f"<tr><td>{escape(label)}</td><td><b>{med:g}</b></td><td>{nums[-1]:g} to {nums[0]:g}</td>"
                    f"<td>{len(nums)}<div class='note'>{check_mix(r for r, _ in vals)}</div></td><td>{confidence_html(r for r, _ in vals)}</td>"
                    f"<td>{card or '–'}</td></tr>")

@@ -263,9 +263,9 @@ def test_envelope_card_shows_room_or_overage():
 def test_comparator_card_has_median_home_rank_and_range():
     nums = [5.0, 4.0, 3.0, 2.0, 1.0]
     rank = lambda n: 1 + sum(x > n for x in nums)
-    html = web.comparator_card("Raise % · Faculty FT", nums, [({}, 2.0)], rank)
+    html = web.comparator_card("Raise % · Faculty FT", nums, [({}, 2.0)], rank, "Lane CC")
     assert "Comparator median</div><b>3</b>" in html and "<b>2 <span class='band below'>below</span></b>" in html and "4 of 5" in html
-    assert "<rect" in html and "Home: 2" in html
+    assert "<rect" in html and "Marked: 2" in html and "Lane CC</div>" in html
     assert "<circle" not in web.range_bar([1.0, 1.0])
 
 

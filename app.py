@@ -2712,10 +2712,23 @@ def head_to_head(res, ref_name=None):
             note = _vs(v, refget()) if refget and i and v is not None and refget() is not None else ""
             cells += f"<td class='num{' ref' if i == 0 else ''}'>{note}{'–' if v is None else f'${v:,.0f}'}</td>"
         body += f"<tr><td>{label}</td>{cells}</tr>"
-    diff = "".join("<td class='num ref'></td>" if i == 0 else
-                   f"<td class='num'><span class='gap {'up' if d > 0 else 'down'}'>{'+' if d >= 0 else '-'}${abs(d):,.0f}</span></td>"
-                   for i, d in enumerate(tot(r, "scenario") - tot(ref, "scenario") for r in res.values()))
-    body += f"<tr class='bottom'><td><b>Difference over the term vs. {escape(names[0])}</b></td>{diff}</tr>"
+    signed = lambda d: f"{'+' if d >= 0 else '-'}${abs(d):,.0f}"
+    run = {n: 0.0 for n in names}
+    for y in range(1, years + 1):   # per-year difference and running total against the reference
+        per, cum = "<td class='num ref'></td>", "<td class='num ref'></td>"
+        for n in names[1:]:
+            v, rv = val(res[n], y), val(ref, y)
+            if v is None or rv is None:
+                per, cum = per + "<td class='num'>–</td>", cum + "<td class='num'>–</td>"
+                continue
+            run[n] += v - rv
+            per += f"<td class='num'><span class='{'up' if v > rv else 'down'}'>{signed(v - rv)}</span></td>"
+            last = y == years
+            cum += (f"<td class='num'><span class='gap {'up' if run[n] > 0 else 'down'}'>{signed(run[n])}</span></td>" if last else
+                    f"<td class='num'><b>{signed(run[n])}</b></td>")
+        body += (f"<tr{' class=bottom' if y == 1 else ''}><td>Difference, year {y}</td>{per}</tr>"
+                 f"<tr><td>{'<b>Cumulative difference over the term</b>' if y == years else f'Cumulative difference through year {y}'}"
+                 f" vs. {escape(names[0])}</td>{cum}</tr>")
     return (f"<h3>Head to head</h3><p class='note'>Each scenario against <b>{escape(names[0])}</b> (the college's latest offer "
             f"when one is picked, else the latest dated). "
             f"Red = costs the college more, green = costs less.</p>"

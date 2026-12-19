@@ -244,7 +244,9 @@ def test_head_to_head_compares_with_the_college_offer():
            "Counter": {"years": [yr(1, 1_020_000.0, 20_000.0, 5_000.0), yr(2, 1_040_000.0, 20_000.0)]}}
     ref = web.reference(res, {"Union ask": {"side": "union"}, "Counter": {"side": "college"}})
     html = web.head_to_head(res, ref)
-    assert ref == "Counter" and "against <b>Counter</b>" in html and "Difference over the term vs. Counter" in html
+    assert ref == "Counter" and "against <b>Counter</b>" in html and "Cumulative difference over the term</b> vs. Counter" in html
+    assert "Difference, year 1</td><td class='num ref'></td><td class='num'><span class='up'>+$30,000" in html
+    assert "Cumulative difference through year 1 vs. Counter</td><td class='num ref'></td><td class='num'><b>+$30,000</b>" in html
     assert "+2.9% higher" in html and "gap up'>+$90,000" in html and "$5,000" in html
     assert html.index(">Counter</th>") < html.index(">Union ask</th>")   # reference is the first column
     assert web.reference(res, {}) == "Counter"   # no sides: the latest dated

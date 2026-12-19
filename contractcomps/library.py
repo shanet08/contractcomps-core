@@ -164,3 +164,28 @@ def rates_for(root, college):
         if r["plan_year"] == year:
             w.writerow([r[c] for c in cols])
     return year, out.getvalue()
+
+
+# ---------- review decisions colleges chose to share (hub side) ----------
+
+def add_shared_reviews(root, college, rows):
+    """Replace everything `college` shared before with `rows` (so a decision set back to private is withdrawn).
+    Only decisions on contracts the library holds, whose quote matches its fingerprint, are kept.
+    Returns how many were kept. The file goes out with the next published release."""
+    from .reviews import DECISIONS, SHARED_FIELDS, SHARED_PATH, fingerprint
+    root = Path(root)
+    known = set()
+    for name in ("extractions.csv", REGISTER):
+        if (root / name).exists():
+            known |= {r["file"] for r in csv.DictReader(open(root / name, encoding="utf-8-sig"))}
+    keep = [{**{k: str(r.get(k) or "")[:2000] for k in SHARED_FIELDS}, "college": college} for r in rows
+            if isinstance(r, dict) and r.get("file") in known and r.get("decision") in DECISIONS and r.get("quote")
+            and r.get("quote_fp") == fingerprint(r["quote"])]
+    p = root / SHARED_PATH
+    old = [r for r in csv.DictReader(open(p, encoding="utf-8-sig"))] if p.exists() else []
+    p.parent.mkdir(parents=True, exist_ok=True)
+    with open(p, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, SHARED_FIELDS)
+        w.writeheader()
+        w.writerows([r for r in old if r["college"] != college] + keep)
+    return len(keep)

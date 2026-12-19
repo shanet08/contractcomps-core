@@ -257,9 +257,13 @@ def test_envelope_card_shows_room_or_overage():
     res = {"A": {"years": [{"year": 1, "scenario": 1_030_000.0, "change": 30_000.0}]},
            "B": {"years": [{"year": 1, "scenario": 1_060_000.0, "change": 60_000.0}]}}
     html = web.impact_cards({1: 1_000_000.0}, res, 50_000.0)
-    assert "$20K left of $50K (60% used)" in html and "Over the envelope by $10K" in html and "env over" in html
+    assert "$20K left of $50K (60% used)" in html and "Over the parameters by $10K" in html and "env over" in html
     assert "env" not in web.impact_cards({1: 1_000_000.0}, res).replace("envelope", "")
-    assert "Settlement envelope must be a dollar amount" in c.get("/scenarios?envelope=lots", auth=AUTH).text
+    assert "Bargaining parameters must be a dollar amount" in c.get("/scenarios?envelope=lots", auth=AUTH).text
+    # with the status quo (no steps, no raise) known, the parameters count step movement too
+    res["A"]["years"][0]["status_quo"] = 990_000.0
+    html = web.impact_cards({1: 1_000_000.0}, {"A": res["A"]}, 50_000.0)
+    assert "+$40K new cost incl. steps" in html and "$10K left of $50K (80% used)" in html
 
 
 def test_comparator_card_has_median_home_rank_and_range():

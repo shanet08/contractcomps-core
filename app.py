@@ -2547,8 +2547,9 @@ TIPS = {
     "floor_year": "The scenario year the pay floor starts.",
     "top_group": "Which group gets the new top step.",
     "floor_group": "Which group the pay floor covers.",
-    "envelope": "The most the college has approved for this settlement over the whole term, as a cost above steps as usual "
-                "(the fiscal impact). Each scenario's card shows the room left, or goes red with the amount over. Blank = no envelope.",
+    "envelope": "The bargaining parameters the board approved, as one total for the whole term: all new cost, step movement "
+                "and raises together, above today's cost with no steps and no raise. Each scenario's card shows the room left, or "
+                "goes red with the amount over. Blank = none.",
     "census": "Which loaded employee census to cost against. Load or check one on the Employee census screen.",
     "passphrase": "The costing passphrase set for this copy (CC_COSTING_PASSWORD). Ask whoever installed ContractComps.",
     "workbook": "The filled-in Census_Template_blank.xlsx. Use this instead of pasting the tabs below; its tabs are read in memory only.",
@@ -2652,12 +2653,13 @@ def cost_chart(base, res):
 
 
 def envelope_card(ch, envelope):
-    """Fiscal impact against the approved settlement envelope: room left, or red with the overage. Never hides an overspend."""
+    """New cost (steps and raises) against the approved bargaining parameters: room left, or red with the overage.
+    Never hides an overspend."""
     if not envelope:
         return ""
     used = ch / envelope * 100
     if ch > envelope:
-        return (f"<div class='env over'><b>Over the envelope by {_money(ch - envelope)}</b> ({used:.0f}% of {_money(envelope)})"
+        return (f"<div class='env over'><b>Over the parameters by {_money(ch - envelope)}</b> ({used:.0f}% of {_money(envelope)})"
                 f"<div class='meter'><i style='width:100%'></i></div></div>")
     return (f"<div class='env'>{_money(envelope - ch)} left of {_money(envelope)} ({used:.0f}% used)"
             f"<div class='meter'><i style='width:{max(used, 0):.0f}%'></i></div></div>")
@@ -2671,9 +2673,11 @@ def impact_cards(base, res, envelope=0.0):
              f"<div class='note'>total cost, steps as usual</div></div>"]
     for i, (name, r) in enumerate(res.items()):
         ch, tot = sum(x["change"] for x in r["years"]), sum(x["scenario"] for x in r["years"])
+        new = sum(x["scenario"] - x["status_quo"] for x in r["years"]) if all("status_quo" in x for x in r["years"]) else None
+        against = f"<div class='note'>{'+' if new >= 0 else '-'}{_money(abs(new))} new cost incl. steps</div>" if new is not None and envelope else ""
         cards.append(f"<div class='card' style='border-top:4px solid {SERIES[i % len(SERIES)]}'><div class='note'>{escape(name)}</div>"
                      f"<div class='big'>{'+' if ch >= 0 else '-'}{_money(abs(ch))}</div><div class='note'>fiscal impact · "
-                     f"{_money(tot)} total over {len(r['years'])} year(s)</div>{envelope_card(ch, envelope)}</div>")
+                     f"{_money(tot)} total over {len(r['years'])} year(s)</div>{against}{envelope_card(ch if new is None else new, envelope)}</div>")
     return f"<div class='cards'>{''.join(cards)}</div>"
 
 
@@ -2701,6 +2705,9 @@ def head_to_head(res, ref_name=None):
     rows = [(f"Year {y} cost", lambda r, y=y: val(r, y), lambda y=y: val(ref, y)) for y in range(1, years + 1)]
     rows += [("Total over the term", lambda r: tot(r, "scenario"), lambda: tot(ref, "scenario")),
              ("Fiscal impact (vs. steps as usual)", lambda r: tot(r, "change"), lambda: tot(ref, "change")),
+             *([("New cost incl. steps (vs. today, no steps or raise)", lambda r: sum(x["scenario"] - x["status_quo"] for x in r["years"]),
+                 lambda: sum(x["scenario"] - x["status_quo"] for x in ref["years"]))]
+               if all("status_quo" in x for r in res.values() for x in r["years"]) else []),
              ("One-time payments", lambda r: tot(r, "one_time"), None),
              ("Ongoing cost added in the last year", lambda r: r["years"][-1]["ongoing"], None)]
     head = "".join(f"<th class='num'>{escape(n)}</th>" for n in names)
@@ -2783,7 +2790,7 @@ def scenarios_page(request: Request, census: str = "", s: list[str] = Query(defa
     try:
         env = max(float(envelope.replace("$", "").replace(",", "")), 0.0) if envelope.strip() else 0.0
     except ValueError:
-        env, err = 0.0, err + "<p class='panel' style='color:#a11'>Settlement envelope must be a dollar amount, e.g. 1,500,000</p>"
+        env, err = 0.0, err + "<p class='panel' style='color:#a11'>Bargaining parameters must be a dollar amount, e.g. 2,500,000</p>"
     if census and s:
         try:
             p = _profile(census)
@@ -2824,8 +2831,8 @@ def scenarios_page(request: Request, census: str = "", s: list[str] = Query(defa
                       f"<form method='post' action='/scenarios/delete' style='display:inline'><input type='hidden' name='name' value='{escape(n)}'>"
                       f"<button class='btn'>Delete</button></form>{versions(n, v)}</td></tr>" for n, v in ((n, saved[n]) for n in order))
     run = (f"<form class='panel' method='get' action='/scenarios'><h2>Compare</h2><p>Census{tip('census')} <select name='census' title='{escape(TIPS["census"])}'>{copts}</select></p>"
-           f"<div class='grid'>{boxes}</div><p>Settlement envelope{tip('envelope')} $<input name='envelope' size='11' placeholder='optional' "
-           f"value='{escape(envelope)}' title='{escape(TIPS["envelope"])}'> over the term</p><button class='btn'>Cost side by side</button></form>" if ready and saved else
+           f"<div class='grid'>{boxes}</div><p>Bargaining parameters{tip('envelope')} $<input name='envelope' size='11' placeholder='optional' "
+           f"value='{escape(envelope)}' title='{escape(TIPS["envelope"])}'> total over the term, steps and raises together</p><button class='btn'>Cost side by side</button></form>" if ready and saved else
            "<p class='panel'>" + ("No employee census is loaded: <a href='/census'>load one</a>. " if not ready else "")
            + ("Save a scenario below to compare." if not saved else "") + "</p>")
     prefill_note, prefill_js = "", ""

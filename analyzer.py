@@ -329,7 +329,7 @@ def census_cost(profile, years, levers):
     for g in res[0]["baseline"]["groups"].values():
         for k, v in g["missing"].items():
             missing[k] = missing.get(k, 0) + v
-    return {"years": [{"year": y["year"], "baseline": t(y["baseline"]), "scenario": t(y["scenario"]),
+    return {"years": [{"year": y["year"], "status_quo": y["status_quo"], "baseline": t(y["baseline"]), "scenario": t(y["scenario"]),
                        "ongoing": y["ongoing_change"], "one_time": y["one_time"], "change": round(t(y["scenario"]) - t(y["baseline"]), 2),
                        "by_line": y["change"]} for y in res],
             "groups": groups, "classes": classes, "missing": missing,

@@ -189,3 +189,11 @@ def test_pickup_that_changes_in_a_later_year():
     p = rates_profile(("pers_pickup", "0", "2027-28"), ("pers_employer_opsrp", "24", "2028-29"))
     ys = [y["baseline"]["total"]["pers_pickup"] for y in cc.project(p["rows"], p["groups"], 3)]
     assert not p["errors"] and ys == [2580, 0, 0]
+
+
+
+def test_status_quo_has_no_step_movement_or_raise():
+    p = profile([row("a", step=1, salary=40000), row("b", step=4, salary=43000, coverage_tier="waived")])
+    y1, y2 = cc.project(p["rows"], p["groups"], years=2, raises=[{"year": 2, "pct": 3.0, "month": 7}])
+    assert y1["status_quo"] == y1["baseline"]["total"]["total"]          # year 1: already placed
+    assert y2["status_quo"] == y1["status_quo"] < y2["baseline"]["total"]["total"]   # a would have moved a step

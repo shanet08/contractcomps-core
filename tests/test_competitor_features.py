@@ -264,3 +264,20 @@ def test_comparator_card_has_median_home_rank_and_range():
     assert "Comparator median</div><b>3</b>" in html and "<b>2</b>" in html and "4 of 5" in html
     assert "<rect" in html and "Home: 2" in html
     assert "<circle" not in web.range_bar([1.0, 1.0])
+
+
+def test_saving_over_a_name_keeps_versions_and_restores():
+    c.post("/scenarios", data={"name": "Offer", "years": "2", "raise1": "2", "side": "college", "round": "1"}, auth=AUTH)
+    c.post("/scenarios", data={"name": "Offer", "years": "2", "raise1": "2.5", "side": "college", "round": "1"}, auth=AUTH)
+    c.post("/scenarios", data={"name": "Offer", "years": "2", "raise1": "2.5", "side": "college", "round": "1"}, auth=AUTH)  # unchanged: no new version
+    saved = web.saved_scenarios()["Offer"]
+    assert saved["raise1"] == "2.5" and [h["raise1"] for h in saved["_history"]] == ["2"]
+    html = c.get("/scenarios", auth=AUTH).text
+    assert "1 earlier version(s)" in html and "Next round" in html
+    assert c.post("/scenarios/restore", data={"name": "Offer", "version": "0"}, auth=AUTH, follow_redirects=False).status_code == 303
+    saved = web.saved_scenarios()["Offer"]
+    assert saved["raise1"] == "2" and saved["_history"][0]["raise1"] == "2.5"
+    assert c.post("/scenarios/restore", data={"name": "Offer", "version": "5"}, auth=AUTH).status_code == 404
+    nxt = c.get("/scenarios?start=Offer", auth=AUTH).text
+    assert "Filled in from <b>Offer</b>" in nxt and '"round": "2"' in nxt and '"name": "Offer (next round)"' in nxt
+    c.post("/scenarios/delete", data={"name": "Offer"}, auth=AUTH)

@@ -2389,6 +2389,7 @@ LEVER_FIELDS = (["years"] + [f"raise{y}{sfx}" for y in range(1, 7) for sfx in ["
                    "cap_ee_spouse", "cap_ee_children", "cap_family", "opt_out", "top_pct", "top_year", "top_group", "floor",
                    "floor_year", "floor_group"])
 META_FIELDS = ["side", "round", "date"]     # bargaining labels, not levers
+MAX_VERSIONS = 20   # earlier versions kept per scenario
 SIDES = {"union": "Union", "college": "College", "other": "Other"}
 SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]   # dataviz palette, fixed order
 
@@ -2603,6 +2604,17 @@ def saved_scenarios():
     return json.loads(_scen_path().read_text(encoding="utf-8")) if _scen_path().exists() else {}
 
 
+def versions(name, v):
+    """Earlier saved versions of a scenario, newest first, each with a Restore button."""
+    hist = v.get("_history") or []
+    if not hist:
+        return ""
+    rows = "".join(f"<li>{escape(h.get('_saved', ''))}: {escape(analyzer.describe(_levers(lambda k: str(h.get(k, '')).strip())[1], int(h.get('years') or 1)))}"
+                   f" <form method='post' action='/scenarios/restore' style='display:inline'><input type='hidden' name='name' value='{escape(name)}'>"
+                   f"<input type='hidden' name='version' value='{i}'><button class='btn'>Restore</button></form></li>" for i, h in enumerate(hist))
+    return f"<details><summary class='note'>{len(hist)} earlier version(s)</summary><ul class='note'>{rows}</ul></details>"
+
+
 def side_by_side(p, picked):
     """{name: census_cost result} for each picked saved scenario."""
     out = {}
@@ -2613,7 +2625,8 @@ def side_by_side(p, picked):
 
 
 @app.get("/scenarios", response_class=HTMLResponse)
-def scenarios_page(request: Request, census: str = "", s: list[str] = Query(default=[]), error: str = "", envelope: str = ""):
+def scenarios_page(request: Request, census: str = "", s: list[str] = Query(default=[]), error: str = "", envelope: str = "",
+                   start: str = ""):
     if not _unlocked(request):
         return page("Scenarios", "<p><a href='/'>Back</a></p><p class='panel'>Costing is locked. <a href='/census'>Unlock it on the "
                                  "Employee census screen</a>.</p>")
@@ -2661,13 +2674,22 @@ def scenarios_page(request: Request, census: str = "", s: list[str] = Query(defa
     label = lambda v: " ".join(x for x in (SIDES.get(v.get("side"), ""), f"round {v['round']}" if v.get("round") else "",
                                             v.get("date", "")) if x)
     listing = "".join(f"<tr><td class='c'>{escape(n)}</td><td>{escape(label(v))}</td><td class='note'>{escape(analyzer.describe(_levers(lambda k: str(v.get(k, '')).strip())[1], int(v.get('years') or 1)))}</td>"
-                      f"<td><form method='post' action='/scenarios/delete'><input type='hidden' name='name' value='{escape(n)}'>"
-                      f"<button class='btn'>Delete</button></form></td></tr>" for n, v in ((n, saved[n]) for n in order))
+                      f"<td><a class='btn' href='/scenarios?{urlencode({'start': n})}#new' title='Open a new scenario filled in from this one, as the next round'>Next round</a> "
+                      f"<form method='post' action='/scenarios/delete' style='display:inline'><input type='hidden' name='name' value='{escape(n)}'>"
+                      f"<button class='btn'>Delete</button></form>{versions(n, v)}</td></tr>" for n, v in ((n, saved[n]) for n in order))
     run = (f"<form class='panel' method='get' action='/scenarios'><h2>Compare</h2><p>Census{tip('census')} <select name='census' title='{escape(TIPS["census"])}'>{copts}</select></p>"
            f"<div class='grid'>{boxes}</div><p>Settlement envelope{tip('envelope')} $<input name='envelope' size='11' placeholder='optional' "
            f"value='{escape(envelope)}' title='{escape(TIPS["envelope"])}'> over the term</p><button class='btn'>Cost side by side</button></form>" if ready and saved else
            "<p class='panel'>" + ("No employee census is loaded: <a href='/census'>load one</a>. " if not ready else "")
            + ("Save a scenario below to compare." if not saved else "") + "</p>")
+    prefill_note, prefill_js = "", ""
+    if start in saved:   # "Next round": the form starts from that scenario's inputs, one round on
+        vals = {k: v for k, v in saved[start].items() if not k.startswith("_")}
+        vals["round"] = str(int(vals["round"]) + 1) if str(vals.get("round", "")).isdigit() else ""
+        vals["date"], vals["name"] = "", f"{start} (next round)"[:60]
+        prefill_note = f"<p class='note'>Filled in from <b>{escape(start)}</b>. Change what moved, give the date, and save.</p>"
+        prefill_js = ("<script>(function(v){for(var k in v){var e=document.querySelector('#new [name=\"'+k+'\"]');if(!e)continue;"
+                      "if(e.type==='checkbox')e.checked=!!v[k];else e.value=v[k];}})(" + json.dumps(vals).replace("<", "\\u003c") + ");</script>")
     month_opts = "".join(f"<option value='{(k + 6) % 12 + 1}'>{m}</option>" for k, m in enumerate(FY_MONTHS))
     raise_inputs = ("<table class='raises'><thead><tr><th>Raise %</th>" + "".join(f"<th>Year {y}</th>" for y in range(1, 7))
                     + "</tr></thead><tbody>" + "".join(
@@ -2678,7 +2700,7 @@ def scenarios_page(request: Request, census: str = "", s: list[str] = Query(defa
 <div class='panel'><h2>Saved scenarios</h2><p class='note'>A scenario is a set of inputs (raises, a lump sum, step freeze, health caps),
 not employee data. Saved on this computer only (scenarios.json in the app's data folder), never in the repository.</p>
 <table><thead><tr><th>Name</th><th>Bargaining round</th><th>Inputs</th><th></th></tr></thead><tbody>{listing}</tbody></table></div>
-{with_tips(f"""<form class='panel' method='post' action='/scenarios'><h3>New scenario</h3>
+{with_tips(f"""<form class='panel' id='new' method='post' action='/scenarios'><h3>New scenario</h3>{prefill_note}
 <p>Name{tip('name')} <input name='name' size='30' placeholder='e.g. 3% / 3% with $1,000 ratification'> years{tip('years')} <input name='years' size='2' value='3'></p>
 {meta_inputs()}
 {raise_inputs}<p>First raise starts in year{tip('raise_from')} <input name='raise_from' size='2' value='1'> month{tip('month')} <select name='month'>{month_opts}</select></p>
@@ -2688,7 +2710,7 @@ not employee data. Saved on this computer only (scenarios.json in the app's data
 <p>No step movement in year(s){tip('freeze')} <input name='freeze' size='6' placeholder='e.g. 2'> · employer health cap $/month{tip('cap')}: employee
 <input name='cap_ee_only' size='5'> +spouse <input name='cap_ee_spouse' size='5'> +children <input name='cap_ee_children' size='5'>
 family <input name='cap_family' size='5'> · opt-out $/month{tip('opt_out')} <input name='opt_out' size='5'></p>
-{college_levers()}<button class='btn'>Save scenario</button></form>""")}""")
+{college_levers()}<button class='btn'>Save scenario</button></form>""")}{prefill_js}""")
 
 
 @app.post("/scenarios")
@@ -2707,7 +2729,33 @@ async def scenarios_save(request: Request):
     saved = saved_scenarios()
     if g("date") and not re.match(r"^\d{4}-\d{2}-\d{2}$", g("date")):
         return scenarios_page(request, s=[], error="Date must be YYYY-MM-DD")
-    saved[name] = {k: g(k) for k in LEVER_FIELDS + META_FIELDS if g(k)}
+    entry = {k: g(k) for k in LEVER_FIELDS + META_FIELDS if g(k)}
+    prev = saved.get(name)
+    if prev:   # saving over a name keeps the old inputs as an earlier version that can be restored
+        hist = prev.pop("_history", [])
+        if prev != entry:
+            hist = [{**prev, "_saved": time.strftime("%Y-%m-%d %H:%M")}] + hist
+        entry["_history"] = hist[:MAX_VERSIONS]
+    saved[name] = entry
+    _scen_path().write_text(json.dumps(saved, indent=1), encoding="utf-8")
+    return RedirectResponse("/scenarios", status_code=303)
+
+
+@app.post("/scenarios/restore")
+async def scenarios_restore(request: Request):
+    """Put an earlier version back as the current inputs; the current inputs become an earlier version."""
+    if not _unlocked(request):
+        raise HTTPException(403, "Unlock costing first")
+    form = await request.form()
+    saved, name = saved_scenarios(), str(form.get("name") or "")
+    try:
+        cur, i = saved[name], int(str(form.get("version") or ""))
+        hist = cur.pop("_history", [])
+        old = {k: v for k, v in hist.pop(i).items() if k != "_saved"}
+    except (KeyError, ValueError, IndexError):
+        raise HTTPException(404, "No such version")
+    old["_history"] = ([{**cur, "_saved": time.strftime("%Y-%m-%d %H:%M")}] + hist)[:MAX_VERSIONS]
+    saved[name] = old
     _scen_path().write_text(json.dumps(saved, indent=1), encoding="utf-8")
     return RedirectResponse("/scenarios", status_code=303)
 

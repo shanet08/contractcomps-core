@@ -58,3 +58,27 @@ def test_admin_adds_and_removes_users():
     assert "Pat Lee" in c.get("/admin", auth=auth).text
     c.post("/admin/users", data=dict(base, admin="adm", do="remove"), auth=auth)
     assert users.load() == {}
+
+
+def test_decisions_are_private_unless_marked_and_can_be_switched_back(copy):
+    users.set_user("Pat Lee", "long-password-1", "reviewer")
+    auth = ("Pat Lee", "long-password-1")
+    a, b = [x for x in web.load() if x["final"] == "ok" and x["clause"] == "holidays"][:2]
+    page = c.get("/?clause=holidays&view=records", auth=auth).text
+    assert web.SHARE_LABEL in page and "what goes where" in page
+    form = lambda r, **kw: {"file": r["file"], "clause": r["clause"], "group": r["group"], "decision": "accept", "back": "/", **kw}
+    c.post("/review", data=form(a), auth=auth)
+    c.post("/review", data=form(b, share="yes"), auth=auth)
+    shared = web.rv.shareable(copy / "reviews.csv")
+    assert [s["file"] for s in shared] == [b["file"]] and "reviewer" not in shared[0]
+    now = {(x["file"], x["group"]): x for x in web.load() if x["clause"] == "holidays"}
+    assert now[(a["file"], a["group"])]["share"] == "" and now[(b["file"], b["group"])]["share"] == "yes"
+    page = c.get("/?clause=holidays&view=records", auth=auth).text
+    assert "Keep private" in page and "Mark OK to share" in page
+    # the reviewer changes their mind: keep it private after all
+    nb = now[(b["file"], b["group"])]
+    res = c.post("/review/share", data={"file": nb["file"], "clause": "holidays", "group": nb["group"],
+                                        "quote_fp": nb["quote_fp"], "share": "", "back": "/"}, auth=auth, follow_redirects=False)
+    assert res.status_code == 303 and web.rv.shareable(copy / "reviews.csv") == []
+    assert c.post("/review/share", data={"file": "x.pdf", "clause": "holidays", "group": "", "quote_fp": "0", "share": "yes"},
+                  auth=auth).status_code == 404

@@ -75,6 +75,7 @@ def test_load_reconcile_cost_forget_and_nothing_on_disk_or_in_logs(caplog):
     token = r.headers["location"].rsplit("/", 1)[1]
     page = c.get(f"/analyze/{token}", auth=AUTH).text
     assert "name='raise1' size='4' value='4.5'" in page and "name='lump' size='7' value='1500'" in page
+    assert "formaction='/scenarios'" in page and "value='Art 26 test'" in page   # save the levers as a scenario
     assert "Cost against the employee census" in page and "census_cost" not in web.REPORTS[token]
     cid = next(iter(web.CENSUS))
     r = c.post(f"/analyze/{token}/census", data={"census": cid, "years": "2", "raise2": "4.5", "lump": "1500", "lump_year": "1"},
@@ -127,3 +128,4 @@ def test_costing_passphrase_gate():
     finally:
         os.environ.pop("CC_COSTING_PASSWORD")
         c.cookies.clear()
+

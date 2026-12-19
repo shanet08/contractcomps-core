@@ -1479,7 +1479,11 @@ PERS-subject{tip('lump_pers')} <select name='lump_pers'><option value='yes'>yes 
 <p>No step movement in year(s){tip('freeze')} <input name='freeze' size='6' placeholder='e.g. 2'> · employer health cap $/month{tip('cap')}: employee
 <input name='cap_ee_only' size='5'> +spouse <input name='cap_ee_spouse' size='5'> +children <input name='cap_ee_children' size='5'>
 family <input name='cap_family' size='5'> · opt-out $/month{tip('opt_out')} <input name='opt_out' size='5'></p>
-<button class='btn'>Cost</button></form>""")
+{college_levers()}<button class='btn'>Cost</button>
+<p class='note' style='margin-top:12px'>Or keep these inputs as a saved scenario, to chart it against other offers on the
+<a href='/scenarios'>Scenarios</a> screen:</p>
+<p>Name{tip('name')} <input name='name' size='30' value='{escape(rep['name'][:60])}'></p>{meta_inputs(side='union')}
+<button class='btn' formaction='/scenarios'>Save as scenario</button></form>""")
 
 
 # ---------- admin: this copy's AI provider, key, spending cap and usage (deployment plan, Dec 12) ----------
@@ -2288,14 +2292,20 @@ def _levers(g):
     lumps = [{"year": int(g("lump_year") or 1), "amount": num("lump"), "min_fte": num("lump_min_fte") or 0,
               "top_only": bool(g("lump_top")), "pers": g("lump_pers") != "no"}] if num("lump") else []
     cap = {t: num(f"cap_{t}") for t in ("ee_only", "ee_spouse", "ee_children", "family") if num(f"cap_{t}") is not None}
+    only = lambda k: {"groups": [g(k)]} if g(k) in RAISE_GROUPS else {}
+    new_top = [{"year": int(g("top_year") or 1), "pct": num("top_pct"), **only("top_group")}] if num("top_pct") else []
+    floor = {"amount": num("floor"), "year": int(g("floor_year") or 1), **only("floor_group")} if num("floor") else None
     return years, {"raises": raises, "lumps": lumps, "freeze": [int(x) for x in re.findall(r"\d", g("freeze"))],
-                   "health_cap": cap or None, "opt_out_monthly": num("opt_out")}
+                   "health_cap": cap or None, "opt_out_monthly": num("opt_out"), "new_top": new_top, "floor": floor}
 
 
 RAISE_GROUPS = {"ft_faculty": "FT faculty", "pt_faculty": "PT faculty", "classified": "Classified"}   # census group names
 LEVER_FIELDS = (["years"] + [f"raise{y}{sfx}" for y in range(1, 7) for sfx in ["", *(f"_{g}" for g in RAISE_GROUPS)]]
                 + ["raise_from", "month", "lump", "lump_year", "lump_min_fte", "lump_top", "lump_pers", "freeze", "cap_ee_only",
-                   "cap_ee_spouse", "cap_ee_children", "cap_family", "opt_out"])
+                   "cap_ee_spouse", "cap_ee_children", "cap_family", "opt_out", "top_pct", "top_year", "top_group", "floor",
+                   "floor_year", "floor_group"])
+META_FIELDS = ["side", "round", "date"]     # bargaining labels, not levers
+SIDES = {"union": "Union", "college": "College", "other": "Other"}
 SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]   # dataviz palette, fixed order
 
 
@@ -2305,7 +2315,7 @@ TIPS = {
     "raise": "Across-the-board percentage raise to the salary schedule in that year, e.g. 3 for 3%. Raises compound: "
              "3 in year 1 and 3 in year 2 is 6.09% by year 2. Leave blank for no raise.",
     "raise_group": "Raise % for this group only in that year. When filled, it replaces the All groups raise for this group; "
-                   "blank means the group gets the All groups raise.",
+                   "blank means the group gets the All groups raise. For PT faculty this is the per-credit (per-unit) rate change.",
     "raise_from": "The year the first raise takes effect. Usually 1. That year's raise can start mid-year (next box); "
                   "later raises start July 1.",
     "month": "Month the first raise takes effect. A January start costs about half a year of the raise in that year.",
@@ -2319,6 +2329,17 @@ TIPS = {
     "cap": "Most the college pays per month toward medical premiums for each coverage tier. The employee pays any premium "
            "above it. Blank = current contract terms.",
     "opt_out": "Monthly cash paid to an employee who waives college medical coverage. Blank = current contract amount.",
+    "top_pct": "Adds one step above the current top step, this many percent higher, from the chosen year. People already at the "
+               "top move onto it at their next step movement. Blank = no new step.",
+    "floor": "Minimum annual pay for a full-time (1.0 FTE) employee; part-time pay is the floor times FTE. Anyone below is "
+             "raised to it from the chosen year. Blank = no floor.",
+    "side": "Who made this offer: Union or College. Shown in the list and used to read the chart as the bargaining history.",
+    "round": "Which round of the offer, e.g. 1 for the first proposal, 2 for the next counter.",
+    "date": "Date the proposal was made, YYYY-MM-DD. Scenarios are listed and charted in date order.",
+    "top_year": "The scenario year the new top step starts.",
+    "floor_year": "The scenario year the pay floor starts.",
+    "top_group": "Which group gets the new top step.",
+    "floor_group": "Which group the pay floor covers.",
     "census": "Which loaded employee census to cost against. Load or check one on the Employee census screen.",
     "passphrase": "The costing passphrase set for this copy (CC_COSTING_PASSWORD). Ask whoever installed ContractComps.",
     "workbook": "The filled-in Census_Template_blank.xlsx. Use this instead of pasting the tabs below; its tabs are read in memory only.",
@@ -2349,6 +2370,42 @@ def with_tips(html):
         if key in TIPS:
             html = html.replace(f"name='{name}'", f"title='{escape(TIPS[key])}' name='{name}'")
     return html
+
+
+def _group_select(name):
+    return (f"<select name='{name}'><option value=''>all groups</option>"
+            + "".join(f"<option value='{k}'>{v}</option>" for k, v in RAISE_GROUPS.items()) + "</select>")
+
+
+def college_levers():
+    """Form row: a new top step and a pay floor (the PT per-credit rate is the PT faculty raise row)."""
+    return (f"<p>Add a step above the top{tip('top_pct')} <input name='top_pct' size='4'>% above the current top, from year "
+            f"<input name='top_year' size='2' value='1'> for {_group_select('top_group')}</p>"
+            f"<p>Pay floor{tip('floor')} $<input name='floor' size='7'> per year at 1.0 FTE, from year <input name='floor_year' size='2' value='1'>"
+            f" for {_group_select('floor_group')}</p>")
+
+
+def meta_inputs(name_value="", side="", date=""):
+    opts = "".join(f"<option value='{k}'{' selected' if k == side else ''}>{v}</option>" for k, v in SIDES.items())
+    return (f"<p>Side{tip('side')} <select name='side'><option value=''>none</option>{opts}</select> round{tip('round')} "
+            f"<input name='round' size='3' placeholder='1'> date{tip('date')} <input name='date' size='11' placeholder='YYYY-MM-DD' value='{escape(date)}'></p>")
+
+
+def breakdown(res):
+    """Change over the term by group and by job class (classes under 5 people combined), per scenario."""
+    out = ""
+    for n, r in res.items():
+        rows = "".join(f"<tr><td>{escape(k)}</td><td>{v['employees']}</td><td>{v['change']:+,.0f}</td></tr>"
+                       for k, v in sorted(r.get("groups", {}).items()))
+        classes = cs.combine_small(r.get("classes", {}))
+        crow = "".join(f"<tr><td>{escape(k)}</td><td>{v.get('employees', 0):g}</td><td>{v.get('change', 0):+,.0f}</td></tr>"
+                       for k, v in sorted(classes.items(), key=lambda kv: -abs(kv[1].get("change", 0))))
+        if rows or crow:
+            out += (f"<details><summary>{escape(n)}: change over the term by group and job class</summary><table><thead><tr><th>Group"
+                    f"</th><th>Employees</th><th>Change</th></tr></thead><tbody>{rows}</tbody></table><table><thead><tr><th>Unit, group, "
+                    f"job class</th><th>Employees</th><th>Change</th></tr></thead><tbody>{crow}</tbody></table><p class='note'>Job classes "
+                    f"with fewer than {cs.SMALL} people are combined.</p></details>")
+    return out
 
 
 def _money(v):
@@ -2426,7 +2483,8 @@ def scenarios_page(request: Request, census: str = "", s: list[str] = Query(defa
     if census and s:
         try:
             p = _profile(census)
-            res = side_by_side(p, {n: saved[n] for n in s if n in saved})
+            res = side_by_side(p, {n: saved[n] for n in sorted((n for n in s if n in saved),
+                                                                 key=lambda n: (saved[n].get("date") or "9999", n))})
         except (ValueError, HTTPException) as e:
             res, err = {}, err + f"<p class='panel' style='color:#a11'>{escape(getattr(e, 'detail', None) or str(e))}</p>"
         if res:
@@ -2448,14 +2506,17 @@ def scenarios_page(request: Request, census: str = "", s: list[str] = Query(defa
                       f"<p class='note'>Totals only; nothing per employee. Baseline = steps "
                       f"as usual under current terms. Change and fiscal impact = scenario minus baseline, including one-time payments.</p>"
                       f"<table><thead><tr><th>Year</th><th>Baseline</th>{head}</tr></thead><tbody>{body}</tbody></table>"
-                      f"<ul class='note'>{notes}</ul></div>")
+                      f"<ul class='note'>{notes}</ul>{breakdown(res)}</div>")
     copts = "".join(f"<option value='{cid}'{' selected' if cid == census else ''}>As of {escape(p['date'])} ({escape(p['fy'])}), "
                     f"{len(p['rows'])} rows</option>" for cid, p in ready.items())
     boxes = "".join(f"<label class='cb'><input type='checkbox' name='s' value='{escape(n)}'{' checked' if n in s else ''}> {escape(n)}</label>"
-                    for n in saved)
-    listing = "".join(f"<tr><td class='c'>{escape(n)}</td><td class='note'>{escape(analyzer.describe(_levers(lambda k: str(v.get(k, '')).strip())[1], int(v.get('years') or 1)))}</td>"
+                    for n in sorted(saved, key=lambda n: (saved[n].get("date") or "9999", n)))
+    order = sorted(saved, key=lambda n: (saved[n].get("date") or "9999", n))
+    label = lambda v: " ".join(x for x in (SIDES.get(v.get("side"), ""), f"round {v['round']}" if v.get("round") else "",
+                                            v.get("date", "")) if x)
+    listing = "".join(f"<tr><td class='c'>{escape(n)}</td><td>{escape(label(v))}</td><td class='note'>{escape(analyzer.describe(_levers(lambda k: str(v.get(k, '')).strip())[1], int(v.get('years') or 1)))}</td>"
                       f"<td><form method='post' action='/scenarios/delete'><input type='hidden' name='name' value='{escape(n)}'>"
-                      f"<button class='btn'>Delete</button></form></td></tr>" for n, v in saved.items())
+                      f"<button class='btn'>Delete</button></form></td></tr>" for n, v in ((n, saved[n]) for n in order))
     run = (f"<form class='panel' method='get' action='/scenarios'><h2>Compare</h2><p>Census{tip('census')} <select name='census' title='{escape(TIPS["census"])}'>{copts}</select></p>"
            f"<div class='grid'>{boxes}</div><button class='btn'>Cost side by side</button></form>" if ready and saved else
            "<p class='panel'>" + ("No employee census is loaded: <a href='/census'>load one</a>. " if not ready else "")
@@ -2469,16 +2530,18 @@ def scenarios_page(request: Request, census: str = "", s: list[str] = Query(defa
     return page("Scenarios", f"""<p><a href="/">Back to comparisons</a> · <a href="/census">Employee census</a></p>{err}{run}{result}
 <div class='panel'><h2>Saved scenarios</h2><p class='note'>A scenario is a set of inputs (raises, a lump sum, step freeze, health caps),
 not employee data. Saved on this computer only (scenarios.json in the app's data folder), never in the repository.</p>
-<table><thead><tr><th>Name</th><th>Inputs</th><th></th></tr></thead><tbody>{listing}</tbody></table></div>
+<table><thead><tr><th>Name</th><th>Bargaining round</th><th>Inputs</th><th></th></tr></thead><tbody>{listing}</tbody></table></div>
 {with_tips(f"""<form class='panel' method='post' action='/scenarios'><h3>New scenario</h3>
 <p>Name{tip('name')} <input name='name' size='30' placeholder='e.g. 3% / 3% with $1,000 ratification'> years{tip('years')} <input name='years' size='2' value='3'></p>
+{meta_inputs()}
 {raise_inputs}<p>First raise starts in year{tip('raise_from')} <input name='raise_from' size='2' value='1'> month{tip('month')} <select name='month'>{month_opts}</select></p>
 <p>Lump sum ${tip('lump')}<input name='lump' size='7'> in year{tip('lump_year')} <input name='lump_year' size='2' value='1'> minimum FTE{tip('lump_min_fte')} <input name='lump_min_fte' size='4'>
 <label><input type='checkbox' name='lump_top' value='1'> top step only</label>{tip('lump_top')} PERS-subject{tip('lump_pers')} <select name='lump_pers'><option value='yes'>yes</option>
 <option value='no'>no</option></select></p>
 <p>No step movement in year(s){tip('freeze')} <input name='freeze' size='6' placeholder='e.g. 2'> · employer health cap $/month{tip('cap')}: employee
 <input name='cap_ee_only' size='5'> +spouse <input name='cap_ee_spouse' size='5'> +children <input name='cap_ee_children' size='5'>
-family <input name='cap_family' size='5'> · opt-out $/month{tip('opt_out')} <input name='opt_out' size='5'></p><button class='btn'>Save scenario</button></form>""")}""")
+family <input name='cap_family' size='5'> · opt-out $/month{tip('opt_out')} <input name='opt_out' size='5'></p>
+{college_levers()}<button class='btn'>Save scenario</button></form>""")}""")
 
 
 @app.post("/scenarios")
@@ -2495,7 +2558,9 @@ async def scenarios_save(request: Request):
     except ValueError as e:
         return scenarios_page(request, s=[], error=str(e))
     saved = saved_scenarios()
-    saved[name] = {k: g(k) for k in LEVER_FIELDS if g(k)}
+    if g("date") and not re.match(r"^\d{4}-\d{2}-\d{2}$", g("date")):
+        return scenarios_page(request, s=[], error="Date must be YYYY-MM-DD")
+    saved[name] = {k: g(k) for k in LEVER_FIELDS + META_FIELDS if g(k)}
     _scen_path().write_text(json.dumps(saved, indent=1), encoding="utf-8")
     return RedirectResponse("/scenarios", status_code=303)
 

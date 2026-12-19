@@ -115,7 +115,8 @@ def test_scenarios_saved_and_costed_side_by_side():
         web.analyzer.census_cost = real
         web.CENSUS.pop("t1", None)
     assert "Side by side" in html and "Three: cost" in html and "Lump: cost" in html
-    assert calls[0][1]["raises"] == [{"year": 1, "pct": 3.0, "month": 7}] and calls[1][1]["lumps"][0]["amount"] == 1000.0
+    # listed by date, then name: Lump before Three
+    assert calls[1][1]["raises"] == [{"year": 1, "pct": 3.0, "month": 7}] and calls[0][1]["lumps"][0]["amount"] == 1000.0
     c.post("/scenarios/delete", data={"name": "Lump"}, auth=AUTH)
     assert set(web.saved_scenarios()) == {"Three"}
 
@@ -213,3 +214,25 @@ def test_census_template_download():
     r = c.get("/census/template.xlsx", auth=AUTH)
     assert r.status_code == 200 and r.content[:2] == b"PK" and "Census_Template_blank.xlsx" in r.headers["content-disposition"]
     assert "/census/template.xlsx" in c.get("/census", auth=AUTH).text
+
+
+def test_bargaining_labels_order_and_new_levers():
+    c.post("/scenarios", data={"name": "Counter", "years": "2", "raise1": "2", "side": "college", "round": "1", "date": "2026-02-01",
+                               "top_pct": "3", "top_year": "2", "top_group": "classified", "floor": "40000"}, auth=AUTH)
+    c.post("/scenarios", data={"name": "Ask", "years": "2", "raise1": "5", "side": "union", "round": "1", "date": "2026-01-13"}, auth=AUTH)
+    assert "Date must be YYYY-MM-DD" in c.post("/scenarios", data={"name": "X", "date": "Jan 5"}, auth=AUTH).text
+    saved = web.saved_scenarios()
+    assert saved["Counter"]["side"] == "college" and saved["Counter"]["date"] == "2026-02-01"
+    html = c.get("/scenarios", auth=AUTH).text
+    assert html.index("Ask</td>") < html.index("Counter</td>") and "Union round 1 2026-01-13" in html
+    _, lev = web._levers(lambda k: str(saved["Counter"].get(k, "")))
+    assert lev["new_top"] == [{"year": 2, "pct": 3.0, "groups": ["classified"]}] and lev["floor"] == {"amount": 40000.0, "year": 1}
+    for n in ("Counter", "Ask"):
+        c.post("/scenarios/delete", data={"name": n}, auth=AUTH)
+
+
+def test_breakdown_combines_small_classes():
+    res = {"A": {"groups": {"U classified": {"employees": 9, "change": 900.0}},
+                 "classes": {"U classified C1": {"employees": 7, "change": 700.0}, "U classified C2": {"employees": 2, "change": 200.0}}}}
+    html = web.breakdown(res)
+    assert "U classified C1" in html and "C2" not in html and "other (groups under 5)" in html and "+200" in html

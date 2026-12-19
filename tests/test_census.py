@@ -133,3 +133,14 @@ def test_blank_template_headers_load_when_filled():
     p = cs.build(t["census"], t["rates"], t["unit rules"], snap, SCHED, PREM, raw=b"x")
     assert not p["errors"], p["errors"]
     assert p["groups"][("U", "classified")]["terms"]["opt_out_monthly"] == 300
+
+
+def test_new_top_step_and_pay_floor():
+    p = profile([row("a", step=4, salary=43000), row("b", step=1, salary=40000)])
+    y2 = cc.project(p["rows"], p["groups"], 2, new_top=[{"year": 2, "pct": 5.0}])[1]
+    # a at top (4) moves 2 payroll steps to a new top 5% above 43,000; b moves 1 -> 3 as usual
+    assert y2["scenario"]["total"]["salary"] == round(43000 * 1.05 + 42000, 2)
+    assert y2["baseline"]["total"]["salary"] == 43000 + 42000
+    y1 = cc.project(p["rows"], p["groups"], 1, floor={"amount": 41500, "groups": ["classified"]})[0]
+    assert y1["scenario"]["total"]["salary"] == 43000 + 41500
+    assert set(y1["scenario"]["classes"]) == {"U classified (no class)"}

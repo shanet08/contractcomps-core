@@ -165,7 +165,7 @@ def check(hdr, rows, schedules=None, premiums=None):
         if len(errors) == n_errors:
             pt = group == "pt_faculty" and nums["pt_annual_units"] and nums["pt_rate"]
             clean.append({
-                "row_code": code, "unit": r["unit"], "group": group, "level": level, "payroll_step": step,
+                "row_code": code, "unit": r["unit"], "group": group, "classification": r.get("classification") or "", "level": level, "payroll_step": step,
                 "off_schedule": off or not sched, "fte": fte, "extra_pay": nums["recurring_extra_pay"],
                 "salary": nums["pt_annual_units"] * nums["pt_rate"] if pt else sal,
                 "step_month": int(nsd[5:7]) if nsd and MONTH.match(nsd[:7]) else None, "next_step": nsd[:7],

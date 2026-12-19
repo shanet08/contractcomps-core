@@ -144,17 +144,22 @@ def _in(x, r):
 
 def _year(rows, states, groups, y, lev, with_lumps):
     """({total, groups}, next states) for fiscal year y. lev = scenario levers, or None for the baseline."""
-    tot, by, nxt = {}, {}, []
+    tot, by, cls, nxt = {}, {}, {}, []
     for r, (step0, r0) in zip(rows, states):
         nxt.append((step0, r0))
         if r.get("status") == "leave_without_pay":
             continue
         g = groups[(r["unit"], r["group"])]
-        sched = g["schedule"]
+        sched, top = g["schedule"], g["top"]
+        for x in (lev["new_top"] if lev else ()):
+            if x["year"] <= y and _in(x, r) and (r["level"], top) in sched:
+                sched = dict(sched)
+                sched[(r["level"], top + g["steps_per_year"])] = sched[(r["level"], top)] * (1 + x["pct"] / 100)
+                top += g["steps_per_year"]
         on = not r.get("off_schedule") and (r["level"], step0) in sched
         step1 = step0
-        if on and step0 < g["top"] and not (lev and y in lev["freeze"]) and (y > 1 or r.get("step_in_year1")):
-            step1 = min(step0 + g["steps_per_year"], g["top"])
+        if on and step0 < top and not (lev and y in lev["freeze"]) and (y > 1 or r.get("step_in_year1")):
+            step1 = min(step0 + g["steps_per_year"], top)
             step1 = step1 if (r["level"], step1) in sched else step0
         ratio = lambda k: sched[(r["level"], k)] / sched[(r["level"], r["payroll_step"])] if on else 1.0
         step_factor = _blend(ratio(step0), ratio(step1), r.get("step_month") or 7)
@@ -166,9 +171,12 @@ def _year(rows, states, groups, y, lev, with_lumps):
                 r1 *= 1 + x["pct"] / 100
         e = {"fte": r["fte"], "salary": r["salary"] * step_factor * raise_factor, "extra_pay": r.get("extra_pay", 0),
              "plan": r.get("plan"), "health_tier": r.get("health_tier"), "pers_tier": r.get("pers_tier")}
+        fl = lev and lev.get("floor")
+        if fl and y >= fl.get("year", 1) and _in(fl, r):
+            e["salary"] = max(e["salary"], fl["amount"] * r["fte"])     # floor is $ per 1.0 FTE per year
         for x in (lev["lumps"] if lev and with_lumps else ()):
             if (x["year"] == y and _in(x, r) and r.get("status") != "vacant_budgeted" and r["fte"] >= x.get("min_fte", 0)
-                    and (not x.get("top_only") or (on and step1 >= g["top"]))):
+                    and (not x.get("top_only") or (on and step1 >= top))):
                 e["lump_sum"] = e.get("lump_sum", 0) + x["amount"] * (min(r["fte"], 1) if x.get("prorate", True) else 1)
                 e["lump_pers"] = x.get("pers", True)
         terms = g["terms"]
@@ -185,11 +193,14 @@ def _year(rows, states, groups, y, lev, with_lumps):
         for k, v in c.items():
             tot[k] = round(tot.get(k, 0) + v, 2)
             b[k] = round(b.get(k, 0) + v, 2)
+        k = cls.setdefault(f"{r['unit']} {r['group']} {r.get('classification') or '(no class)'}", {"employees": 0, "total": 0.0})
+        k["employees"] += 1
+        k["total"] = round(k["total"] + c.get("total", 0), 2)
         nxt[-1] = (step1, r1)
-    return {"total": tot, "groups": by}, nxt
+    return {"total": tot, "groups": by, "classes": cls}, nxt
 
 
-def project(rows, groups, years=1, raises=(), lumps=(), freeze=(), health_cap=None, opt_out_monthly=None):
+def project(rows, groups, years=1, raises=(), lumps=(), freeze=(), health_cap=None, opt_out_monthly=None, new_top=(), floor=None):
     """Cost a census year by year: baseline (steps as usual, current terms) and the scenario (the levers).
 
     rows: census rows from census.load(): unit, group, level, payroll_step, fte, salary (base pay), extra_pay,
@@ -199,10 +210,13 @@ def project(rows, groups, years=1, raises=(), lumps=(), freeze=(), health_cap=No
     raises: [{"year": 1.., "pct": 3.0, "month": 7, "groups": [(unit, group) or group] or None}], compounding
     lumps:  [{"year": 1.., "amount": 1500, "groups", "min_fte": 0, "top_only": False, "prorate": True, "pers": True}]
     freeze: scenario years with no step movement; health_cap {tier: $/month}; opt_out_monthly: $/month.
+    new_top: [{"year", "pct", "groups"}] adds a step above the top, pct above the old top, from that year (people at the
+             top reach it at their next step movement). floor: {"amount": $ per 1.0 FTE per year, "year", "groups"}.
     Year 1 is the census fiscal year: rows are already placed; only rows with step_in_year1 move that year.
     Returns per year: baseline, scenario (incl. lump sums), ongoing change, one-time change, change by line.
     Totals only: nothing per employee."""
-    lev = {"raises": raises, "lumps": lumps, "freeze": set(freeze), "health_cap": health_cap, "opt_out_monthly": opt_out_monthly}
+    lev = {"raises": raises, "lumps": lumps, "freeze": set(freeze), "health_cap": health_cap, "opt_out_monthly": opt_out_monthly,
+           "new_top": new_top, "floor": floor}
     start = [(r["payroll_step"], 1.0) for r in rows]
     bs, ss, out = start, start, []
     for y in range(1, years + 1):

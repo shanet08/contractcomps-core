@@ -246,3 +246,12 @@ def test_head_to_head_compares_with_the_earliest_scenario():
     assert "against <b>Union ask</b>" in html and "-2.9% lower" in html and "Difference over the term vs. Union ask" in html
     assert "gap down'>-$90,000" in html and "$5,000" in html
     assert web.head_to_head({"Only": res["Counter"]}) == ""
+
+
+def test_envelope_card_shows_room_or_overage():
+    res = {"A": {"years": [{"year": 1, "scenario": 1_030_000.0, "change": 30_000.0}]},
+           "B": {"years": [{"year": 1, "scenario": 1_060_000.0, "change": 60_000.0}]}}
+    html = web.impact_cards({1: 1_000_000.0}, res, 50_000.0)
+    assert "$20K left of $50K (60% used)" in html and "Over the envelope by $10K" in html and "env over" in html
+    assert "env" not in web.impact_cards({1: 1_000_000.0}, res).replace("envelope", "")
+    assert "Settlement envelope must be a dollar amount" in c.get("/scenarios?envelope=lots", auth=AUTH).text

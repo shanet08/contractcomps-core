@@ -390,6 +390,8 @@ ins{background:#fff3a0;text-decoration:none}del{color:#a11}
 td.num,th.num{text-align:right}td.ref{background:#f3f6fa}.up{color:#a11;font-size:12px}.down{color:#17663a;font-size:12px}
 tr.bottom td{border-top:2px solid #1f3a5f}.gap{display:inline-block;padding:3px 10px;border-radius:4px;color:#fff;font-size:14px;font-weight:600}
 .gap.up{background:#c0392b}.gap.down{background:#1e8449}
+.env{margin-top:8px;font-size:12px;color:#17663a}.env.over{color:#a11}.meter{height:6px;background:#e1e4e8;border-radius:3px;margin-top:4px;overflow:hidden}
+.meter i{display:block;height:100%;background:#1e8449}.env.over .meter i{background:#c0392b}
 footer{padding:16px 24px;font-size:12px;color:#5a6472}"""
 
 
@@ -2389,6 +2391,8 @@ TIPS = {
     "floor_year": "The scenario year the pay floor starts.",
     "top_group": "Which group gets the new top step.",
     "floor_group": "Which group the pay floor covers.",
+    "envelope": "The most the college has approved for this settlement over the whole term, as a cost above steps as usual "
+                "(the fiscal impact). Each scenario's card shows the room left, or goes red with the amount over. Blank = no envelope.",
     "census": "Which loaded employee census to cost against. Load or check one on the Employee census screen.",
     "passphrase": "The costing passphrase set for this copy (CC_COSTING_PASSWORD). Ask whoever installed ContractComps.",
     "workbook": "The filled-in Census_Template_blank.xlsx. Use this instead of pasting the tabs below; its tabs are read in memory only.",
@@ -2491,8 +2495,21 @@ def cost_chart(base, res):
             f"each scenario; the table below has the numbers' style='width:100%;max-width:{W}px'>{grid}{axis}{marks}</svg>")
 
 
-def impact_cards(base, res):
-    """Headline per scenario: fiscal impact over the term (change vs baseline) and total cost over the term."""
+def envelope_card(ch, envelope):
+    """Fiscal impact against the approved settlement envelope: room left, or red with the overage. Never hides an overspend."""
+    if not envelope:
+        return ""
+    used = ch / envelope * 100
+    if ch > envelope:
+        return (f"<div class='env over'><b>Over the envelope by {_money(ch - envelope)}</b> ({used:.0f}% of {_money(envelope)})"
+                f"<div class='meter'><i style='width:100%'></i></div></div>")
+    return (f"<div class='env'>{_money(envelope - ch)} left of {_money(envelope)} ({used:.0f}% used)"
+            f"<div class='meter'><i style='width:{max(used, 0):.0f}%'></i></div></div>")
+
+
+def impact_cards(base, res, envelope=0.0):
+    """Headline per scenario: fiscal impact over the term (change vs baseline), total cost over the term, and, when an
+    approved settlement envelope is given, the room left or the overage."""
     n = len(base)
     cards = [f"<div class='card'><div class='note'>Baseline, {n} year(s)</div><div class='big'>{_money(sum(base.values()))}</div>"
              f"<div class='note'>total cost, steps as usual</div></div>"]
@@ -2500,7 +2517,7 @@ def impact_cards(base, res):
         ch, tot = sum(x["change"] for x in r["years"]), sum(x["scenario"] for x in r["years"])
         cards.append(f"<div class='card' style='border-top:4px solid {SERIES[i % len(SERIES)]}'><div class='note'>{escape(name)}</div>"
                      f"<div class='big'>{'+' if ch >= 0 else '-'}{_money(abs(ch))}</div><div class='note'>fiscal impact · "
-                     f"{_money(tot)} total over {len(r['years'])} year(s)</div></div>")
+                     f"{_money(tot)} total over {len(r['years'])} year(s)</div>{envelope_card(ch, envelope)}</div>")
     return f"<div class='cards'>{''.join(cards)}</div>"
 
 
@@ -2563,7 +2580,7 @@ def side_by_side(p, picked):
 
 
 @app.get("/scenarios", response_class=HTMLResponse)
-def scenarios_page(request: Request, census: str = "", s: list[str] = Query(default=[]), error: str = ""):
+def scenarios_page(request: Request, census: str = "", s: list[str] = Query(default=[]), error: str = "", envelope: str = ""):
     if not _unlocked(request):
         return page("Scenarios", "<p><a href='/'>Back</a></p><p class='panel'>Costing is locked. <a href='/census'>Unlock it on the "
                                  "Employee census screen</a>.</p>")
@@ -2571,6 +2588,10 @@ def scenarios_page(request: Request, census: str = "", s: list[str] = Query(defa
     ready = {cid: p for cid, p in CENSUS.items() if not p["errors"]}
     err = f"<p class='panel' style='color:#a11'>{escape(error)}</p>" if error else ""
     result = ""
+    try:
+        env = max(float(envelope.replace("$", "").replace(",", "")), 0.0) if envelope.strip() else 0.0
+    except ValueError:
+        env, err = 0.0, err + "<p class='panel' style='color:#a11'>Settlement envelope must be a dollar amount, e.g. 1,500,000</p>"
     if census and s:
         try:
             p = _profile(census)
@@ -2593,7 +2614,7 @@ def scenarios_page(request: Request, census: str = "", s: list[str] = Query(defa
             notes = "".join(f"<li><b>{escape(n)}</b>: {escape(r['cite'])}" + (f". Not costed (inputs missing): "
                             f"{escape(', '.join(f'{k} x{v}' for k, v in r['missing'].items()))}" if r["missing"] else "") + "</li>"
                             for n, r in res.items())
-            result = (f"<div class='panel'><h2>Side by side</h2>{impact_cards(base, res)}{cost_chart(base, res)}"
+            result = (f"<div class='panel'><h2>Side by side</h2>{impact_cards(base, res, env)}{cost_chart(base, res)}"
                       f"<p class='note'>Totals only; nothing per employee. Baseline = steps "
                       f"as usual under current terms. Change and fiscal impact = scenario minus baseline, including one-time payments.</p>"
                       f"{head_to_head(res)}<h3>By year</h3>"
@@ -2610,7 +2631,8 @@ def scenarios_page(request: Request, census: str = "", s: list[str] = Query(defa
                       f"<td><form method='post' action='/scenarios/delete'><input type='hidden' name='name' value='{escape(n)}'>"
                       f"<button class='btn'>Delete</button></form></td></tr>" for n, v in ((n, saved[n]) for n in order))
     run = (f"<form class='panel' method='get' action='/scenarios'><h2>Compare</h2><p>Census{tip('census')} <select name='census' title='{escape(TIPS["census"])}'>{copts}</select></p>"
-           f"<div class='grid'>{boxes}</div><button class='btn'>Cost side by side</button></form>" if ready and saved else
+           f"<div class='grid'>{boxes}</div><p>Settlement envelope{tip('envelope')} $<input name='envelope' size='11' placeholder='optional' "
+           f"value='{escape(envelope)}' title='{escape(TIPS["envelope"])}'> over the term</p><button class='btn'>Cost side by side</button></form>" if ready and saved else
            "<p class='panel'>" + ("No employee census is loaded: <a href='/census'>load one</a>. " if not ready else "")
            + ("Save a scenario below to compare." if not saved else "") + "</p>")
     month_opts = "".join(f"<option value='{(k + 6) % 12 + 1}'>{m}</option>" for k, m in enumerate(FY_MONTHS))

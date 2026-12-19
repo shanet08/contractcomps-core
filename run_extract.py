@@ -205,7 +205,8 @@ def write(cache):
                      "quote": (r.get("quote") or "").replace("\n", " "),
                      "fields": json.dumps(r.get("fields"), ensure_ascii=False) if r.get("fields") else "",
                      "problems": "; ".join(r.get("problems") or []),
-                     "reviewer_note": (d or {}).get("note", "")})
+                     "reviewer_note": (d or {}).get("note", ""),
+                     "reviewer": (d or {}).get("reviewer", ""), "review_date": (d or {}).get("date", "")})
     with open("extractions.csv", "w", newline="", encoding="utf-8-sig") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
     n = lambda v: sum(r["final"] == v for r in rows)

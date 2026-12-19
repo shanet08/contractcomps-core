@@ -247,7 +247,8 @@ def test_head_to_head_compares_with_the_college_offer():
     assert ref == "Counter" and "against <b>Counter</b>" in html and "Cumulative difference over the term</b> vs. Counter" in html
     assert "Difference, year 1</td><td class='num ref'></td><td class='num'><span class='up'>+$30,000" in html
     assert "Cumulative difference through year 1 vs. Counter</td><td class='num ref'></td><td class='num'><b>+$30,000</b>" in html
-    assert "+2.9% higher" in html and "gap up'>+$90,000" in html and "$5,000" in html
+    assert "Year 1 new cost" in html and "+150.0% higher</span> $50,000" in html and "gap up'>+$90,000" in html and "$5,000" in html
+    assert "cost above steps as usual" in html   # no status quo given
     assert html.index(">Counter</th>") < html.index(">Union ask</th>")   # reference is the first column
     assert web.reference(res, {}) == "Counter"   # no sides: the latest dated
     assert web.head_to_head({"Only": res["Counter"]}) == ""
@@ -263,7 +264,7 @@ def test_envelope_card_shows_room_or_overage():
     # with the status quo (no steps, no raise) known, the parameters count step movement too
     res["A"]["years"][0]["status_quo"] = 990_000.0
     html = web.impact_cards({1: 1_000_000.0}, {"A": res["A"]}, 50_000.0)
-    assert "+$40K new cost incl. steps" in html and "$10K left of $50K (80% used)" in html
+    assert "New cost incl. steps: Y1 +$40K" in html and "$10K left of $50K (80% used)" in html
 
 
 def test_comparator_card_has_median_home_rank_and_range():

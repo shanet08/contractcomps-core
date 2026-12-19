@@ -2674,7 +2674,9 @@ def impact_cards(base, res, envelope=0.0):
     for i, (name, r) in enumerate(res.items()):
         ch, tot = sum(x["change"] for x in r["years"]), sum(x["scenario"] for x in r["years"])
         new = sum(x["scenario"] - x["status_quo"] for x in r["years"]) if all("status_quo" in x for x in r["years"]) else None
-        against = f"<div class='note'>{'+' if new >= 0 else '-'}{_money(abs(new))} new cost incl. steps</div>" if new is not None and envelope else ""
+        per = [(x["year"], x["scenario"] - x["status_quo"]) for x in r["years"]] if new is not None else []
+        against = ("<div class='note'>New cost incl. steps: " + " · ".join(f"Y{y} {'+' if v >= 0 else '-'}{_money(abs(v))}" for y, v in per)
+                   + "</div>" if per else "")
         cards.append(f"<div class='card' style='border-top:4px solid {SERIES[i % len(SERIES)]}'><div class='note'>{escape(name)}</div>"
                      f"<div class='big'>{'+' if ch >= 0 else '-'}{_money(abs(ch))}</div><div class='note'>fiscal impact · "
                      f"{_money(tot)} total over {len(r['years'])} year(s)</div>{against}{envelope_card(ch if new is None else new, envelope)}</div>")
@@ -2700,14 +2702,12 @@ def head_to_head(res, ref_name=None):
     res = {n: res[n] for n in names}
     ref = res[ref_name]
     years = max(len(r["years"]) for r in res.values())
-    val = lambda r, y: next((x["scenario"] for x in r["years"] if x["year"] == y), None)
+    sq = all("status_quo" in x for r in res.values() for x in r["years"])
+    new = (lambda x: x["scenario"] - x["status_quo"]) if sq else (lambda x: x["change"])   # each year's new cost
+    val = lambda r, y: next((new(x) for x in r["years"] if x["year"] == y), None)
     tot = lambda r, k: sum(x[k] for x in r["years"])
-    rows = [(f"Year {y} cost", lambda r, y=y: val(r, y), lambda y=y: val(ref, y)) for y in range(1, years + 1)]
-    rows += [("Total over the term", lambda r: tot(r, "scenario"), lambda: tot(ref, "scenario")),
-             ("Fiscal impact (vs. steps as usual)", lambda r: tot(r, "change"), lambda: tot(ref, "change")),
-             *([("New cost incl. steps (vs. today, no steps or raise)", lambda r: sum(x["scenario"] - x["status_quo"] for x in r["years"]),
-                 lambda: sum(x["scenario"] - x["status_quo"] for x in ref["years"]))]
-               if all("status_quo" in x for r in res.values() for x in r["years"]) else []),
+    rows = [(f"Year {y} new cost", lambda r, y=y: val(r, y), lambda y=y: val(ref, y)) for y in range(1, years + 1)]
+    rows += [("New cost over the term", lambda r: sum(new(x) for x in r["years"]), lambda: sum(new(x) for x in ref["years"])),
              ("One-time payments", lambda r: tot(r, "one_time"), None),
              ("Ongoing cost added in the last year", lambda r: r["years"][-1]["ongoing"], None)]
     head = "".join(f"<th class='num'>{escape(n)}</th>" for n in names)
@@ -2738,7 +2738,9 @@ def head_to_head(res, ref_name=None):
                  f" vs. {escape(names[0])}</td>{cum}</tr>")
     return (f"<h3>Head to head</h3><p class='note'>Each scenario against <b>{escape(names[0])}</b> (the college's latest offer "
             f"when one is picked, else the latest dated). "
-            f"Red = costs the college more, green = costs less.</p>"
+            f"Red = costs the college more, green = costs less. New cost = "
+            + ("cost above today's, with no step movement and no raise (steps and raises together)." if sq else
+               "cost above steps as usual (step cost not counted).") + "</p>"
             f"<table class='h2h'><thead><tr><th></th>{head}</tr></thead><tbody>{body}</tbody></table>")
 
 

@@ -397,6 +397,7 @@ ol.steps{margin:6px 0;padding-left:22px}ol.steps li{margin:3px 0;font-size:14px}
 .conf{display:inline-flex;align-items:flex-end;gap:2px;vertical-align:-2px}.conf i{display:block;width:4px;background:#d5dbe3;border-radius:1px}
 .conf i.on{background:#257de0}.band{display:inline-block;padding:0 6px;border-radius:8px;font-size:11px;font-weight:600}
 .band.on{background:#d9f2e3;color:#17663a}.band.below{background:#fde2e1;color:#a11}.band.above{background:#dcecfb;color:#0b4f8a}
+.panel.aside{opacity:.55}
 footer{padding:16px 24px;font-size:12px;color:#5a6472}"""
 
 
@@ -1322,7 +1323,14 @@ def analyze_report(token: str, request: Request):
     cn = rep["counters"]
     if cn and cn.get("options"):
         counters = f"<p><b>{escape(LABEL)}</b></p>" + "".join(
-            f"<div class='panel'><h3>Option {k}: {escape(o.get('title', ''))}</h3><blockquote>{escape(o.get('language', ''))}</blockquote>"
+            f"<div class='panel{' aside' if o.get('decision') == 'aside' else ''}'><h3>Option {k}: {escape(o.get('title', ''))}"
+            + (f" <span class='band {'on' if o['decision'] == 'use' else 'below'}'>{DECISIONS[o['decision']]}</span>" if o.get("decision") else "")
+            + f"</h3><blockquote>{escape(o.get('language', ''))}</blockquote>"
+            f"<details><summary>Changes from the proposal (tracked)</summary><div class='rl'>"
+            f"{_redline_html(analyzer.rl.redline(analyzer.rl.words(rep['text']), analyzer.rl.words(o.get('language', ''))))}</div></details>"
+            f"<form method='post' action='/analyze/{token}/counters/decide' class='bar'><input type='hidden' name='option' value='{k}'>"
+            f"<button class='btn' name='decision' value='use'>Use this option</button><button class='btn' name='decision' value='aside'>Set aside</button>"
+            + ("<button class='btn' name='decision' value=''>Undo</button>" if o.get("decision") else "") + "</form>"
             f"<p>Why: {escape(o.get('rationale', ''))}</p><p class='note'>Citations: {escape(o['status'])}</p><ul class='note'>"
             + "".join(f"<li>{escape(str(ch.get('contract')))}, PDF page {escape(str(ch.get('pdf_page')))} ({escape(ch['status'])}): "
                       f"\"{escape(str(ch.get('quote')))}\"</li>" for ch in o["checks"]) + "</ul></div>"
@@ -1333,6 +1341,7 @@ def analyze_report(token: str, request: Request):
                     + f"""<form method='post' action='/analyze/{token}/counters'><p class='note'>Drafts 2-3 counter options from the
 comparable contract language and checks every borrowed quote against its page. <b>This makes one paid model call.</b></p>
 <p>Article <input name='article' value='{escape(rep['article'])}' size='40'> terms <input name='terms' value='{escape(terms)}' size='50'></p>
+{precedent_picker([t for t in terms.split(',') if t])}
 <p class='note'>Terms: {escape(', '.join(list(TERMS) + SECTIONS['Wages']))}</p>
 <label><input type='checkbox' name='confirm' value='yes'> I approve one paid model call for this proposal</label>
 <button class='btn'>Draft counters</button>
@@ -1381,13 +1390,17 @@ async def analyze_counters(token: str, request: Request):
         return RedirectResponse(f"/analyze/{token}#counters", status_code=303)
     terms = [t.strip() for t in str(form.get("terms") or "").split(",") if t.strip()]
     comps = phase4.comparators(terms, str(HERE / "phase3_results.csv"))
+    # precedent picker: leave out the contracts it showed that were unticked (contracts it didn't show stay in)
+    unticked = sorted(set(map(str, form.getlist("shown_precedent"))) - set(map(str, form.getlist("precedent"))))
+    comps = [q for q in comps if q["contract"] not in unticked]
     if not comps:
-        rep["counters"] = {"error": "No comparable contract language for those terms, so nothing to draft from."}
+        rep["counters"] = {"error": "No comparable contract language for those terms" + (" in the contracts left ticked" if unticked else "")
+                           + ", so nothing to draft from."}
         return RedirectResponse(f"/analyze/{token}", status_code=303)
     article = str(form.get("article") or rep["article"])
     if chat:
         from contractcomps.drafting import chat_prompt
-        rep["counters"] = {"prompt": chat_prompt(article, rep["text"], comps), "terms": terms}
+        rep["counters"] = {"prompt": chat_prompt(article, rep["text"], comps), "terms": terms, "unticked": unticked}
         return RedirectResponse(f"/analyze/{token}#counters", status_code=303)
     try:
         llm = instance.get_llm("counter drafts", LLM)
@@ -1395,6 +1408,41 @@ async def analyze_counters(token: str, request: Request):
     except Exception as e:   # no key, cap reached, network, or an unusable reply: say so, never showing the key
         rep["counters"] = {"error": "Drafting failed: " + instance.redact(e)}
     return RedirectResponse(f"/analyze/{token}", status_code=303)
+
+
+@app.post("/analyze/{token}/counters/decide")
+async def analyze_counters_decide(token: str, request: Request):
+    """Mark a counter option as used or set aside (held with the report in memory, like everything else on it)."""
+    rep = _report(token)
+    form = await request.form()
+    opts = (rep.get("counters") or {}).get("options") or []
+    try:
+        o = opts[int(str(form.get("option") or "")) - 1]
+    except (ValueError, IndexError):
+        raise HTTPException(404, "No such option")
+    d = str(form.get("decision") or "")
+    o["decision"] = d if d in DECISIONS else ""
+    return RedirectResponse(f"/analyze/{token}#counters", status_code=303)
+
+
+DECISIONS = {"use": "Using this", "aside": "Set aside"}
+
+
+def precedent_picker(terms):
+    """Checkboxes, all ticked, for each contract whose language the drafts would borrow from."""
+    import phase4
+    by = {}
+    for q in phase4.comparators(terms, str(HERE / "phase3_results.csv")):
+        by.setdefault(q["contract"], []).append(q)
+    if not by:
+        return "<p class='note'>No comparable contract language for these terms yet.</p>"
+    name = lambda f: " · ".join(contract_label(f)) if "_CC_" in f else f
+    boxes = "".join(f"<label class='cb'><input type='checkbox' name='precedent' value='{escape(f)}' checked> {escape(name(f))} "
+                    f"<input type='hidden' name='shown_precedent' value='{escape(f)}'><span class='note'>({len(qs)} quote(s), PDF page(s) {escape(', '.join(sorted({str(q['pdf_page']) for q in qs})))})</span></label>"
+                    for f, qs in sorted(by.items()))
+    return (f"<details class='panel'><summary><b>Precedent</b>: {len(by)} contract(s) the drafts may borrow from</summary>"
+            f"<p class='note'>Untick any contract you don't want used, e.g. a unit "
+            f"that isn't comparable. Every borrowed quote is still checked against its page.</p><div class='grid'>{boxes}</div></details>")
 
 
 @app.post("/analyze/{token}/counters/paste")
@@ -1406,6 +1454,7 @@ async def analyze_counters_paste(token: str, request: Request):
     cn = rep.get("counters") or {}
     form = await request.form()
     comps = phase4.comparators(cn.get("terms") or [], str(HERE / "phase3_results.csv"))
+    comps = [q for q in comps if q["contract"] not in (cn.get("unticked") or [])]
     try:
         rep["counters"] = {"options": parse_reply(str(form.get("reply") or ""), phase4.pages_lookup(comps))}
     except ValueError:

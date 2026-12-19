@@ -362,7 +362,7 @@ def fy(y):
 
 # ---------- pages ----------
 
-CSS = """.cards{display:flex;flex-wrap:wrap;gap:12px;margin:8px 0 12px}.card{background:#fff;border:1px solid #e1e4e8;border-radius:8px;padding:10px 14px;min-width:170px}
+CSS = """.cards{display:flex;flex-wrap:wrap;gap:12px;margin:8px 0 12px}.card{background:#fff;border:1px solid #e6e8ec;border-radius:12px;padding:10px 14px;min-width:170px}
 .card .big{font-size:26px;font-weight:600;color:#191919}.legend .lg{margin-right:14px;font-size:13px}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .tip{display:inline-block;position:relative;width:15px;height:15px;line-height:15px;margin-left:4px;border-radius:50%;
@@ -370,18 +370,39 @@ background:#e3e8ef;color:#1f3a5f;font-size:11px;font-weight:700;text-align:cente
 .tip:hover::after,.tip:focus::after{content:attr(data-tip);position:absolute;left:0;top:20px;z-index:5;width:260px;padding:8px 10px;
 background:#1c2430;color:#fff;font-weight:400;font-size:12px;line-height:1.4;text-align:left;border-radius:6px;white-space:normal}
 table.raises{width:auto}table.raises td,table.raises th{padding:3px 6px}
-body{font:15px/1.45 system-ui,sans-serif;margin:0;color:#1c2430;background:#f6f7f9}
-header{background:#1f3a5f;color:#fff;padding:14px 24px}header h1{margin:0;font-size:20px}
-header p{margin:2px 0 0;opacity:.8;font-size:13px}main{padding:16px 24px;max-width:1400px}
+body{font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;margin:0;color:#1c2430;background:#f5f6f8}
+.side{position:fixed;top:0;bottom:0;left:0;width:210px;background:#fff;border-right:1px solid #e6e8ec;padding:18px 12px;overflow-y:auto}
+.side .brand{display:block;font-weight:700;font-size:17px;color:#1c2430;text-decoration:none;padding:0 10px}
+.side .sub{display:block;font-size:11px;color:#8a93a0;padding:0 10px 10px}
+.side p{margin:16px 10px 4px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#8a93a0}
+.side nav a{display:block;margin:1px 0;padding:7px 10px;border-radius:8px;background:none;color:#3a4350;font-size:14px}
+.side nav a:hover{background:#f1f3f6}.side nav a.on{background:#eaf2fe;color:#1659c7;font-weight:600}
+.wrap{margin-left:235px}main{padding:24px 28px;max-width:1280px}
+h2.title{font-size:24px;margin:0 0 2px}.sub2{color:#6b7480;font-size:13px;margin:0 0 16px}
+.scope{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:#fff;border:1px solid #e6e8ec;border-radius:12px;padding:8px 12px;margin:0 0 16px}
+.scope form{margin:0}.bar select,.scope select{font:inherit;padding:4px 6px;border:1px solid #d5dbe3;border-radius:8px;background:#fff}
+.seg{display:inline-flex;background:#f1f3f6;border-radius:9px;padding:2px}.seg a{padding:4px 12px;border-radius:7px;color:#3a4350;text-decoration:none;font-size:14px}
+.seg a.on{background:#fff;color:#1c2430;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.pop{position:relative}.pop>summary{list-style:none;padding:4px 10px;border:1px solid #d5dbe3;border-radius:8px;color:#1c2430}
+.pop[open]>div{position:absolute;z-index:10;top:36px;left:0;width:min(640px,80vw);background:#fff;border:1px solid #e6e8ec;border-radius:12px;padding:12px 14px;box-shadow:0 8px 24px rgba(0,0,0,.12)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid #e6e8ec;margin:0 0 16px}nav.tabs a{padding:8px 14px;margin:0 0 -1px;background:none;border-radius:0;color:#6b7480;text-decoration:none;border-bottom:2px solid transparent}
+nav.tabs a.on{background:none;color:#1c2430;font-weight:600;border-color:#1659c7}.count{background:#f1f3f6;border-radius:10px;padding:0 7px;font-size:12px;margin-left:4px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin:0 0 22px}
+.tile{display:block;background:#fff;border:1px solid #e6e8ec;border-radius:12px;padding:14px 16px;color:#1c2430;text-decoration:none}
+a.tile:hover{border-color:#b9cdf0;box-shadow:0 2px 8px rgba(22,89,199,.08)}.tile .lbl{font-size:13px;color:#6b7480}
+.tile .big{font-size:28px;font-weight:650;margin:2px 0}.tile .name{font-weight:600;font-size:15px}
+h3.sec{font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#8a93a0;margin:8px 0 8px}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+@media (max-width:800px){.side{position:static;width:auto;border-right:0}.wrap{margin-left:0}}
 nav a{display:inline-block;padding:6px 12px;margin:0 6px 8px 0;border-radius:6px;background:#e3e8ef;color:#1f3a5f;text-decoration:none}
 nav a.on{background:#1f3a5f;color:#fff}table{border-collapse:collapse;width:100%;background:#fff}
 th,td{border-bottom:1px solid #e1e4e8;padding:8px;text-align:left;vertical-align:top}
-th{background:#eef1f5;font-size:13px;position:sticky;top:0}td.c{font-weight:600}
+th{background:#f7f8fa;color:#5a6472;font-size:12px;font-weight:600;position:sticky;top:0}td.c{font-weight:600}
 details summary{cursor:pointer;color:#1f3a5f}blockquote{margin:6px 0;padding:6px 10px;border-left:3px solid #9bb0c9;background:#f3f6fa;font-size:13px;white-space:pre-wrap}
 .note{font-size:12px;color:#5a6472}.tag{display:inline-block;background:#fff4d6;border-radius:4px;padding:1px 6px;font-size:12px}
 .ok{color:#17663a}.acc{color:#8a5a00}.cl{color:#5a3d8a}.src{color:#0b5c73}.bar{margin:10px 0;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
-.btn{background:#1f3a5f;color:#fff;padding:6px 12px;border-radius:6px;text-decoration:none}
-.panel{background:#fff;border:1px solid #e1e4e8;border-radius:8px;padding:10px 14px;margin:0 0 12px}
+.btn{background:#1659c7;color:#fff;padding:6px 12px;border-radius:8px;text-decoration:none}.btn.ghost{background:#fff;color:#1659c7;border:1px solid #c9d8f2}
+.panel{background:#fff;border:1px solid #e6e8ec;border-radius:12px;padding:12px 16px;margin:0 0 14px}
 .panel h2{font-size:16px;margin:6px 0}.panel h3{font-size:14px;margin:12px 0 4px}table.sum{width:auto}table.sum td,table.sum th{padding:4px 12px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:4px;margin:8px 0}.cb{font-size:14px}
 button.btn{border:0;font:inherit;cursor:pointer}nav.toggle a{border-radius:16px}
@@ -398,17 +419,33 @@ ol.steps{margin:6px 0;padding-left:22px}ol.steps li{margin:3px 0;font-size:14px}
 .conf i.on{background:#257de0}.band{display:inline-block;padding:0 6px;border-radius:8px;font-size:11px;font-weight:600}
 .band.on{background:#d9f2e3;color:#17663a}.band.below{background:#fde2e1;color:#a11}.band.above{background:#dcecfb;color:#0b4f8a}
 .panel.aside{opacity:.55}
-footer{padding:16px 24px;font-size:12px;color:#5a6472}"""
+footer{padding:16px 28px;font-size:12px;color:#8a93a0;max-width:1280px}"""
+
+
+NAV = (("Compare", (("Overview", "/"), ("Topics", "/?clause=wage_increase"), ("Total compensation", "/totalcomp"))),
+       ("Prepare", (("Proposal analyzer", "/analyze"), ("Scenarios", "/scenarios"), ("Employee census", "/census"))),
+       ("Track", (("Contracts and settlements", "/contracts"), ("Search", "/search"), ("Peer groups", "/peers"),
+                  ("Contract library", "/library"))))
+# Sidebar links keep the comparison scope (type, comparators, home, like-for-like) and mark the current screen.
+NAV_JS = """<script>(function(){var u=new URL(location.href),q=u.searchParams,clause=q.has('clause');
+document.querySelectorAll('.side a').forEach(function(a){var h=new URL(a.href);
+if(h.pathname===u.pathname&&(h.pathname!=='/'||h.searchParams.has('clause')===clause))a.classList.add('on');
+if(a.dataset.scoped){['kind','home','like'].forEach(function(k){if(q.get(k))h.searchParams.set(k,q.get(k))});
+q.getAll('c').forEach(function(c){h.searchParams.append('c',c)});a.href=h.pathname+h.search}});})();</script>"""
 
 
 def page(title, body):
+    scoped = ("/", "/?clause=wage_increase", "/totalcomp")
+    side = "".join(f"<p>{sec}</p>" + "".join(
+        f'<a href="{href}"{" data-scoped=1" if href in scoped else ""}>{escape(name)}</a>' for name, href in links)
+        for sec, links in NAV)
     return HTMLResponse(f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{escape(title)} · ContractComps</title>
-<style>{CSS}</style></head><body><header><h1>ContractComps</h1>
-<p>Oregon community college contracts · comparator view for HR and labor relations</p></header>
+<style>{CSS}</style></head><body><aside class="side"><a class="brand" href="/">ContractComps</a>
+<span class="sub">Oregon community college contracts</span><nav>{side}</nav></aside><div class="wrap">
 <main>{body}</main><footer>Every value links to its contract quote and page. "Machine-checked" means two model runs agree and the quote
 is on the cited page with matching numbers; it is not a person's check, so confirm the clause is the right kind for your comparison.
-Not legal advice. {escape(library_note())} · <a href="/library">Contract library</a></footer></body></html>""")
+Not legal advice. {escape(library_note())}</footer></div>{NAV_JS}</body></html>""")
 
 
 def library_note():
@@ -435,7 +472,8 @@ def money(v):
     return f"${v:,.0f}"
 
 
-def summary_html(a, kind, comps):
+def summary_html(a, kind, comps, clause=None):
+    """Comparator averages; with a wage clause, only that clause's part."""
     who = ", ".join(comps) if comps else "all colleges"
     head = (f"<p class='note'>{escape(KINDS[kind])} · {escape(who)} · "
             f"{a['contracts']} contracts. Averages count each record (unit or group) once and use only "
@@ -462,9 +500,10 @@ def summary_html(a, kind, comps):
     lumps = (f"<table class='sum'><thead><tr><th>Payment type</th><th>Contracts</th><th>Records</th>"
              f"<th>Average flat amount</th></tr></thead><tbody>{l}</tbody></table>")
     reo = f"<p>{a['reopener_contracts']} of {a['contracts']} contracts have a wage or economic reopener.</p>"
-    return (f"<details open class='panel'><summary><b>Comparator averages</b></summary>{head}"
-            f"<h3>Wage increases</h3>{wages}<h3>Step increases</h3>{steps}"
-            f"<h3>One-time payments</h3>{lumps}<h3>Reopeners</h3>{reo}</details>")
+    parts = {"wage_increase": ("Wage increases", wages), "step_schedule": ("Step increases", steps),
+             "one_time_payment": ("One-time payments", lumps), "reopener": ("Reopeners", reo)}
+    body = "".join(f"<h3>{t}</h3>{h}" for k, (t, h) in parts.items() if clause in (None, k))
+    return f"<details open class='panel'><summary><b>Comparator averages</b></summary>{head}{body}</details>"
 
 
 def schedules_html(rows, kind, comps):
@@ -681,82 +720,129 @@ def topic_html(shown, clause, home=None, like=True):
             f"<p class='note'>{CONF_KEY}</p>{''.join(lists)}</details>")
 
 
+VIEWS = {"summary": "Summary", "records": "Records", "missing": "Not found"}
+
+
+def scope_bar(qs, keep, kind, colleges, comps, mine, base="/"):
+    """One compact bar: employee type, home college, comparators (with saved peer groups) behind a pop-over."""
+    seg = "".join(f'<a class="{"on" if k == kind else ""}" href="{base}?{qs(kind=k)}">{v}</a>' for k, v in KINDS.items())
+    homes = "".join(f'<option value="{escape(x)}"{" selected" if x == mine else ""}>{escape(x)}</option>' for x in colleges)
+    boxes = "".join(f'<label class="cb"><input type="checkbox" name="c" value="{escape(x)}"'
+                    f'{" checked" if x in comps else ""}> {escape(x)}</label>' for x in colleges)
+    return (f'<div class="scope"><span class="seg">{seg}</span>'
+            f'<form>{keep("home")}<label>Home college <select name="home" onchange="this.form.submit()">'
+            f'<option value="-">(none)</option>{homes}</select></label></form>'
+            f'<details class="pop"><summary>Comparators: <b>{len(comps) or "all colleges"}</b> ▾</summary><div>'
+            f'{peer_links(lambda cs: f"{base}?{qs(c=cs)}", comps)}'
+            f'<form>{keep("c")}<div class="grid">{boxes}</div><button class="btn">Apply</button> '
+            f'<a href="{base}?{qs(c=[])}">Clear (all colleges)</a></form></div></details></div>')
+
+
+def overview(rows, colleges, kind, comps, mine, qs, keep):
+    """The start screen: a few headline numbers, then one tile per topic. Details live on each topic's own screen."""
+    from contractcomps.refemp import TARGET_FY
+    a = averages(rows, kind, comps)
+    yrs = [y for y in a["wages"] if y <= TARGET_FY]
+    tiles = []
+    if yrs:
+        w = a["wages"][max(yrs)]
+        tiles.append(f'<a class="tile" href="/?{qs(clause="wage_increase")}"><div class="lbl">Average raise, {fy(max(yrs))}</div>'
+                     f'<div class="big">{w["avg"]:.2f}%</div><div class="note">{w["min"]:g}% to {w["max"]:g}% · {w["n"]} records</div></a>')
+    tiles.append(f'<div class="tile"><div class="lbl">Contracts compared</div><div class="big">{a["contracts"]}</div>'
+                 f'<div class="note">{escape(KINDS[kind])} · {escape(", ".join(comps)) if comps else "all colleges"}</div></div>')
+    tiles.append(f'<a class="tile" href="/totalcomp?{urlencode({"kind": kind, "c": comps, "home": mine}, doseq=True)}">'
+                 f'<div class="lbl">Total compensation</div><div class="name">{escape(mine) if mine else "Pick a home college"}</div>'
+                 f'<div class="note">Rank, median and gap for a typical employee →</div></a>')
+    topics = ""
+    for sec, xs in SECTIONS.items():
+        cards = []
+        for x in xs:
+            shown, missing = comparison(rows, x, "", kind, comps)
+            cards.append(f'<a class="tile" href="/?{qs(clause=x)}"><div class="name">{escape(BY_KEY[x].label)}</div>'
+                         f'<div class="note">{len(shown)} records · {len({r["college"] for r in shown})} colleges'
+                         + (f" · {len(missing)} contract{'s' if len(missing) > 1 else ''} not found" if missing else "") + "</div></a>")
+        topics += f'<h3 class="sec">{escape(sec)}</h3><div class="tiles">{"".join(cards)}</div>'
+    return (f'<h2 class="title">Overview</h2><p class="sub2">Pick a topic to compare it across colleges.</p>'
+            f'{scope_bar(qs, keep, kind, colleges, comps, mine)}<div class="tiles">{"".join(tiles)}</div>{topics}')
+
+
 @app.get("/", response_class=HTMLResponse)
-def home(clause: str = Query("wage_increase"), payment_type: str = "", kind: str = "",
-         c: list[str] = Query(default=[]), home: str = "", like: str = "1"):
-    if clause not in CLAUSES:
+def home(clause: str = Query(""), payment_type: str = "", kind: str = "",
+         c: list[str] = Query(default=[]), home: str = "", like: str = "1", view: str = "summary"):
+    if clause and clause not in CLAUSES:
         raise HTTPException(404, "Unknown clause")
+    if view not in VIEWS:
+        raise HTTPException(404, "Unknown view")
     if payment_type and payment_type not in PAYMENT_TYPE_NOTES:
         raise HTTPException(404, "Unknown payment type")
     rows, colleges, comps = scope(kind, c)
     if home and home != "-" and home not in colleges:
         raise HTTPException(404, "Unknown college")
     mine = "" if home == "-" else (home or HOME)   # "-" = no home college, even when CC_HOME is set
+    qs = lambda **kw: urlencode({"clause": clause, "kind": kind, "payment_type": payment_type, "c": comps,
+                                 "home": home, "like": like, "view": view, **kw}, doseq=True)
+    state = [("clause", clause), ("kind", kind), ("payment_type", payment_type), ("home", home), ("like", like),
+             ("view", view)] + [("c", x) for x in comps]
+    keep = lambda own: "".join(f'<input type="hidden" name="{k}" value="{escape(v)}">' for k, v in state if k != own)   # a form resets only its own field
+    if not clause:
+        return page("Overview", alert_banner() + overview(rows, colleges, kind, comps, mine, qs, keep))
+
     shown, missing = comparison(rows, clause, payment_type, kind, comps)
     keys = field_keys(clause)
-    qs = lambda **kw: urlencode({"clause": clause, "kind": kind, "payment_type": payment_type, "c": comps,
-                                 "home": home, "like": like, **kw}, doseq=True)
-
-    nav = "<br>".join(f"<b>{sec}:</b> " + "".join(
-        f'<a class="{"on" if x == clause else ""}" href="/?{qs(clause=x, payment_type="")}">'
-        f'{escape(BY_KEY[x].label)}</a>' for x in xs) for sec, xs in SECTIONS.items()) + (
-        f' <a href="/totalcomp?{urlencode({"kind": kind, "c": comps, "home": home, "like": like}, doseq=True)}">Total compensation</a>'
-        f' <a href="/analyze">Proposal analyzer</a> · <a href="/census">Employee census</a> · <a href="/scenarios">Scenarios</a>'
-        f' · <a href="/contracts">Contracts and settlements</a> · <a href="/search">Search</a> · <a href="/peers">Peer groups</a>')
-    toggle = "".join(f'<a class="{"on" if k == kind else ""}" href="/?{qs(kind=k)}">{v}</a>' for k, v in KINDS.items())
-    boxes = "".join(f'<label class="cb"><input type="checkbox" name="c" value="{escape(x)}"'
-                    f'{" checked" if x in comps else ""}> {escape(x)}</label>' for x in colleges)
-    homes = "".join(f'<option value="{escape(x)}"{" selected" if x == mine else ""}>{escape(x)}</option>' for x in colleges)
-    state = [("clause", clause), ("kind", kind), ("payment_type", payment_type), ("home", home), ("like", like)] + [("c", x) for x in comps]
-    keep = lambda own: "".join(f'<input type="hidden" name="{k}" value="{escape(v)}">' for k, v in state if k != own)   # a form resets only its own field
-    home_form = (f'<form class="bar">{keep("home")}<label><b>Home college</b> <select name="home" onchange="this.form.submit()">'
-                 f'<option value="-">(none)</option>{homes}</select></label></form>')
-    picker = home_form + peer_links(lambda cs: f"/?{qs(c=cs)}", comps) + (f'<details class="panel"><summary><b>Comparators</b> ({len(comps) or "all"} selected)</summary>'
-              f'<form>{keep("c")}<div class="grid">{boxes}</div><button class="btn">Apply</button> '
-              f'<a href="/?{qs(c=[])}">Clear (all colleges)</a></form></details>')
-    bar = (f'<a class="btn" href="/export.docx?{qs()}">Export to Word</a> '
-           f'<a class="btn" href="/brief.docx?{qs()}">Negotiation brief (Word)</a>')
+    topics = "".join(f'<optgroup label="{escape(sec)}">' + "".join(
+        f'<option value="{x}"{" selected" if x == clause else ""}>{escape(BY_KEY[x].label)}</option>' for x in xs)
+        + "</optgroup>" for sec, xs in SECTIONS.items())
+    picker = (f'<form>{keep("clause")}<select name="clause" onchange="this.form.submit()" aria-label="Topic">'
+              f'{topics}</select></form>')
+    actions = (f'<a class="btn ghost" href="/export.docx?{qs()}">Export to Word</a> '
+               f'<a class="btn" href="/brief.docx?{qs()}">Negotiation brief (Word)</a>')
     if clause == "one_time_payment":
         opts = "".join(f'<option value="{t}"{" selected" if t == payment_type else ""}>{nice(t)}</option>'
                        for t in PAYMENT_TYPE_NOTES)
-        bar = (f'<form>{keep("payment_type")}<label>Payment type <select name="payment_type" '
-               f'onchange="this.form.submit()"><option value="">All</option>{opts}</select></label></form>') + bar
+        picker += (f'<form>{keep("payment_type")}<label>Payment type <select name="payment_type" '
+                   f'onchange="this.form.submit()"><option value="">All</option>{opts}</select></label></form>')
+    tabs = "".join(f'<a class="{"on" if k == view else ""}" href="/?{qs(view=k)}">{v}'
+                   + (f'<span class="count">{n}</span>' if (n := {"records": len(shown), "missing": len(missing)}.get(k)) is not None else "")
+                   + "</a>" for k, v in VIEWS.items())
+    sec = next(s_ for s_, xs in SECTIONS.items() if clause in xs)
+    top = (f'<div class="head"><div><p class="sub2" style="margin:0">{escape(sec)}</p>'
+           f'<h2 class="title">{escape(BY_KEY[clause].label)}</h2></div><div class="bar">{actions}</div></div>'
+           f'<div class="bar">{picker}</div>{scope_bar(qs, keep, kind, colleges, comps, mine)}<nav class="tabs">{tabs}</nav>')
 
-    head = "".join(f"<th>{nice(k)}</th>" for k in keys)
-    if clause == "one_time_payment":
-        head = "<th>Payment type</th>" + head
-    body_rows = []
-    for r in shown:
-        cells = "".join(f"<td>{escape(show(r['fields'].get(k)))}</td>" for k in keys)
+    if view == "summary":
+        # the home college is always ranked, even when it isn't one of the picked comparators
+        ranked = shown if not comps or mine in comps else comparison(rows, clause, payment_type, kind, comps + (mine,))[0]
+        body = ((summary_html(averages(rows, kind, comps), kind, comps, clause) if clause in SECTIONS["Wages"] else "")
+                + (schedules_html(rows, kind, comps) if clause == "step_schedule" else "")
+                + like_toggle(f"/?{qs(like='')}", like)
+                + (topic_html(ranked, clause, mine, like != "0")
+                   or f"<p class='note'>No single-number figures to rank for this topic. See <a href='/?{qs(view='records')}'>Records</a>.</p>"))
+    elif view == "records":
+        head = "".join(f"<th>{nice(k)}</th>" for k in keys)
         if clause == "one_time_payment":
-            cells = (f'<td><span class="tag">{escape(nice(r["payment_type"] or "other"))}</span>'
-                     f'<div class="note">{escape(r["payment_type_note"])}</div></td>') + cells
-        cls = {"ok": "ok", "claude_accepted": "cl", "sourced": "src"}.get(r["final"], "acc")
-        pdf = (escape(r["source_url"]) if r.get("source_url")
-               else f'/pdf/{escape(r["file"])}#page={escape(r["pdf_page"])}')
-        body_rows.append(
-            f'<tr><td class="c">{escape(r["college"])}</td><td>{escape(r["unit"])}'
-            f'<div class="note">{escape(r["group"])}</div></td>{cells}'
-            f'<td><details><summary>{escape(source_text(r))}</summary><blockquote>{escape(r["quote"])}</blockquote>'
-            f'<a href="{pdf}" target="_blank">{"Open source" if r.get("source_url") else "Open PDF at this page"}</a></details>'
-            f'<div class="note {cls}">{escape(status_text(r))}</div></td></tr>')
-    table = (f"<table><thead><tr><th>College</th><th>Unit / group</th>{head}<th>Source</th></tr></thead>"
-             f"<tbody>{''.join(body_rows)}</tbody></table>")
-    if clause == "step_schedule":
-        table = schedules_html(rows, kind, comps) + table
-    gaps = "".join(f"<li>{escape(' · '.join(contract_label(f)))}</li>" for f in missing)
-    gaps_html = (f"<h3>No verified record for this clause ({len(missing)})</h3><p class='note'>Not found in the "
-                 f"contract, rejected on review, or not yet checked. Nothing is guessed.</p><ul>{gaps}</ul>"
-                 if missing else "")
-    # the home college is always ranked, even when it isn't one of the picked comparators
-    ranked = shown if not comps or mine in comps else comparison(rows, clause, payment_type, kind, comps + (mine,))[0]
-    panel = ((summary_html(averages(rows, kind, comps), kind, comps) if clause in SECTIONS["Wages"] else "")
-             + like_toggle(f"/?{qs(like='')}", like)
-             + topic_html(ranked, clause, mine, like != "0"))
-    return page(BY_KEY[clause].label,
-                f"{alert_banner()}<nav class='toggle'>{toggle}</nav>{picker}{panel}"
-                f"<nav>{nav}</nav><div class='bar'>{bar}<span class='note'>{len(shown)} records</span></div>"
-                f"{table}{gaps_html}")
+            head = "<th>Payment type</th>" + head
+        body_rows = []
+        for r in shown:
+            cells = "".join(f"<td>{escape(show(r['fields'].get(k)))}</td>" for k in keys)
+            if clause == "one_time_payment":
+                cells = (f'<td><span class="tag">{escape(nice(r["payment_type"] or "other"))}</span>'
+                         f'<div class="note">{escape(r["payment_type_note"])}</div></td>') + cells
+            cls = {"ok": "ok", "claude_accepted": "cl", "sourced": "src"}.get(r["final"], "acc")
+            pdf = (escape(r["source_url"]) if r.get("source_url")
+                   else f'/pdf/{escape(r["file"])}#page={escape(r["pdf_page"])}')
+            body_rows.append(
+                f'<tr><td class="c">{escape(r["college"])}</td><td>{escape(r["unit"])}'
+                f'<div class="note">{escape(r["group"])}</div></td>{cells}'
+                f'<td><details><summary>{escape(source_text(r))}</summary><blockquote>{escape(r["quote"])}</blockquote>'
+                f'<a href="{pdf}" target="_blank">{"Open source" if r.get("source_url") else "Open PDF at this page"}</a></details>'
+                f'<div class="note {cls}">{escape(status_text(r))}</div></td></tr>')
+        body = (f"<table><thead><tr><th>College</th><th>Unit / group</th>{head}<th>Source</th></tr></thead>"
+                f"<tbody>{''.join(body_rows)}</tbody></table>")
+    else:
+        gaps = "".join(f"<li>{escape(' · '.join(contract_label(f)))}</li>" for f in missing)
+        body = ("<p class='note'>Not found in the contract, rejected on review, or not yet checked. Nothing is guessed.</p>"
+                + (f"<ul>{gaps}</ul>" if gaps else "<p>Every contract in scope has a record for this topic.</p>"))
+    return page(BY_KEY[clause].label, f"{alert_banner()}{top}{body}")
 
 
 MAIN_GROUP_SKIP = ("part-time", "part time", "adjunct", "retire", "laid off", "job share", "less th", "hire", "district-funded",

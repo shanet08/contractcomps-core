@@ -21,7 +21,7 @@ def test_only_ok_or_accepted_shown():
 
 
 def test_lump_sum_page_shows_payment_note():
-    html = c.get("/?clause=one_time_payment&payment_type=ratification_signing", auth=AUTH).text
+    html = c.get("/?clause=one_time_payment&payment_type=ratification_signing&view=records", auth=AUTH).text
     assert "Paid once for ratifying or signing" in html
     assert "Clackamas CC" in html and "PDF page" in html
 
@@ -63,7 +63,7 @@ def test_toggle_and_comparators():
     assert all(r["unit_type"] == "classified" for r in shown)
     a = web.averages(rows, "classified", ("Lane CC", "Portland CC"))
     assert a["wages"][2023]["avg"] == (6.75 + 6.0) / 2
-    html = c.get("/?kind=faculty&c=Lane+CC&c=Umpqua+CC", auth=AUTH).text
+    html = c.get("/?clause=wage_increase&kind=faculty&c=Lane+CC&c=Umpqua+CC", auth=AUTH).text
     assert "Comparator averages" in html and "Portland CC</td>" not in html
     assert c.get("/?c=Nowhere+CC", auth=AUTH).status_code == 404
     assert c.get("/?kind=managers", auth=AUTH).status_code == 404
@@ -322,8 +322,8 @@ def test_every_filter_form_keeps_the_other_filters():
     import re
     html = c.get("/?clause=one_time_payment&payment_type=stipend&kind=classified&home=Chemeketa+CC&like=0&c=Lane+CC", auth=AUTH).text
     forms = [f for f in re.findall(r"<form.*?</form>", html, re.S) if 'method="post"' not in f]
-    want = {"clause": "one_time_payment", "payment_type": "stipend", "kind": "classified", "home": "Chemeketa CC", "like": "0", "c": "Lane CC"}
-    assert len(forms) == 3
+    want = {"clause": "one_time_payment", "payment_type": "stipend", "kind": "classified", "home": "Chemeketa CC", "like": "0", "view": "summary", "c": "Lane CC"}
+    assert len(forms) == 4   # topic, payment type, home college, comparators
     for f in forms:
         own = re.search(r'<(?:select|input type="checkbox") name="(\w+)"', f).group(1)
         assert dict(re.findall(r'type="hidden" name="(\w+)" value="([^"]*)"', f)) == {k: v for k, v in want.items() if k != own}
@@ -344,3 +344,14 @@ def test_word_files_say_not_legal_advice():
         doc = Document(io.BytesIO(c.get(url, auth=AUTH).content))
         assert any("Not legal advice" in p.text for p in doc.paragraphs), url
         assert "Not legal advice" in doc.sections[0].footer.paragraphs[0].text, url
+
+
+def test_overview_splits_topics_into_their_own_screens():
+    html = c.get("/", auth=AUTH).text
+    assert "Overview" in html and 'class="side"' in html and "/?clause=holidays" in html
+    assert "<table" not in html   # no record table on the start screen
+    recs = c.get("/?clause=holidays&view=records", auth=AUTH).text
+    summ = c.get("/?clause=holidays", auth=AUTH).text
+    assert "Open PDF at this page" in recs and "Open PDF at this page" not in summ
+    assert "Nothing is guessed" in c.get("/?clause=holidays&view=missing", auth=AUTH).text
+    assert c.get("/?clause=holidays&view=nope", auth=AUTH).status_code == 404

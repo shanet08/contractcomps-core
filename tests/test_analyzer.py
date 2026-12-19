@@ -70,6 +70,7 @@ def test_counters_need_the_box_ticked_and_cites_are_checked():
         c.post(f"/analyze/{t}/counters", data={"terms": "wage_increase", "confirm": "yes"}, auth=AUTH)
         html = c.get(f"/analyze/{t}", auth=AUTH).text
         assert len(calls) == 1 and "Option 1: Closer" in html and "cites checked" in html
+        assert "1 of 1 borrowed quote(s) found on their cited page" in html
     finally:
         web.LLM = None
 
@@ -144,3 +145,42 @@ def test_costing_picks_the_article_sheet():
     assert got["sheet"] == "Art 26 Salary" and got["totals"]["cost"] == 570000 and got["totals"]["change"] == 270000
     assert got["totals"]["one_time"] == 120000
     assert "Pick the article's sheet" in analyzer.costing(buf.getvalue(), sheet="nope")["error"]
+
+
+def test_trace_lists_the_steps_behind_the_report():
+    html = c.get(f"/analyze/{token()}", auth=AUTH).text
+    i = html.index("How this was found")
+    trace = html[i:html.index("</details>", i)]
+    assert "Read the proposal</b>: 1 page(s)" in trace and "Compared with an earlier version</b>: 2026.02.09" in trace
+    assert "Recognized what it is about</b>: Wage increase" in trace and "contract record(s)" in trace
+    assert "Checked the risk rules" in trace and "matched" in trace and "no costing workbook given" in trace
+
+
+def test_precedent_picker_and_use_or_set_aside():
+    t = token()
+    html = c.get(f"/analyze/{t}", auth=AUTH).text
+    assert "Precedent</b>:" in html and "name='precedent'" in html
+    comps = __import__("phase4").comparators(["wage_increase"])
+    files = sorted({q["contract"] for q in comps})
+    seen = []
+
+    class Spy(StubLLM):
+        def complete(self, system, user):
+            seen.append(user)
+            q = next(x for x in comps if x["contract"] == files[0])
+            return json.dumps({"options": [{"title": "Closer", "language": "All salary schedules shall increase by 3% effective July 1, 2026.",
+                                            "rationale": "...", "borrowed": [{"contract": q["contract"], "pdf_page": int(q["pdf_page"]), "quote": q["quote"][:60]}]}]})
+    web.LLM = Spy([])
+    try:
+        data = {"terms": "wage_increase", "confirm": "yes", "shown_precedent": files, "precedent": files[:1]}
+        c.post(f"/analyze/{t}/counters", data=data, auth=AUTH)
+    finally:
+        web.LLM = None
+    assert len(seen) == 1 and all(f not in seen[0] for f in files[1:] if f not in files[0])   # unticked contracts not sent
+    html = c.get(f"/analyze/{t}", auth=AUTH).text
+    assert "Changes from the proposal (tracked)" in html and "<del>4.5 %</del> <ins>3%</ins>" in html
+    c.post(f"/analyze/{t}/counters/decide", data={"option": "1", "decision": "use"}, auth=AUTH)
+    assert "Using this</span>" in c.get(f"/analyze/{t}", auth=AUTH).text
+    c.post(f"/analyze/{t}/counters/decide", data={"option": "1", "decision": "aside"}, auth=AUTH)
+    assert "panel aside" in c.get(f"/analyze/{t}", auth=AUTH).text
+    assert c.post(f"/analyze/{t}/counters/decide", data={"option": "9", "decision": "use"}, auth=AUTH).status_code == 404

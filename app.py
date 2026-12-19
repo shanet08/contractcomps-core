@@ -387,6 +387,17 @@ details summary{cursor:pointer;color:#1f3a5f}blockquote{margin:6px 0;padding:6px
 button.btn{border:0;font:inherit;cursor:pointer}nav.toggle a{border-radius:16px}
 tr.home td{background:#fff4d6;font-weight:600}tr.cls th{background:#eef2f6;text-align:left}.rl{margin:6px 0}
 ins{background:#fff3a0;text-decoration:none}del{color:#a11}
+td.num,th.num{text-align:right}td.ref{background:#f3f6fa}.up{color:#a11;font-size:12px}.down{color:#17663a;font-size:12px}
+tr.bottom td{border-top:2px solid #1f3a5f}.gap{display:inline-block;padding:3px 10px;border-radius:4px;color:#fff;font-size:14px;font-weight:600}
+.gap.up{background:#c0392b}.gap.down{background:#1e8449}
+.env{margin-top:8px;font-size:12px;color:#17663a}.env.over{color:#a11}.meter{height:6px;background:#e1e4e8;border-radius:3px;margin-top:4px;overflow:hidden}
+.meter i{display:block;height:100%;background:#1e8449}.env.over .meter i{background:#c0392b}
+.ccard{min-width:300px}.trio{display:flex;gap:18px;margin:4px 0}.trio b{font-size:20px}
+ol.steps{margin:6px 0;padding-left:22px}ol.steps li{margin:3px 0;font-size:14px}
+.conf{display:inline-flex;align-items:flex-end;gap:2px;vertical-align:-2px}.conf i{display:block;width:4px;background:#d5dbe3;border-radius:1px}
+.conf i.on{background:#257de0}.band{display:inline-block;padding:0 6px;border-radius:8px;font-size:11px;font-weight:600}
+.band.on{background:#d9f2e3;color:#17663a}.band.below{background:#fde2e1;color:#a11}.band.above{background:#dcecfb;color:#0b4f8a}
+.panel.aside{opacity:.55}
 footer{padding:16px 24px;font-size:12px;color:#5a6472}"""
 
 
@@ -546,11 +557,80 @@ def like_toggle(base, like):
             f"<a href='{base}{'0' if on else '1'}'>Turn {'off' if on else 'on'}</a></p>")
 
 
+STRONG = ("machine-checked", "accepted by a person", "published source")
+CONF_LABEL = {1: "low", 2: "fair", 3: "good", 4: "high"}
+
+
+def confidence(rs):
+    """1-4 bars for a comparison: more records and more of them machine-, person- or source-checked = more confidence.
+    Fewer than 3 records is always low; under half strongly checked caps it at fair."""
+    rs = list(rs)
+    n = len(rs)
+    if n < 3:
+        return 1
+    share = sum(check_label(r) in STRONG for r in rs) / n
+    level = min(4, 2 + (n >= 5) + (share >= 0.8))
+    return min(level, 2) if share < 0.5 else level
+
+
+def confidence_html(rs):
+    rs = list(rs)
+    lv = confidence(rs)
+    bars = "".join(f"<i style='height:{4 + 3 * k}px'{' class=on' if k < lv else ''}></i>" for k in range(4))
+    why = (f"{len(rs)} record(s): {check_mix(rs)}. More records, and more of them checked by machine, a person or a published "
+           f"source, give more confidence.")
+    return f"<span class='conf' title='{escape(why)}' aria-label='Confidence {CONF_LABEL[lv]}'>{bars}</span> {CONF_LABEL[lv]}"
+
+
+TOL = 5   # percent either side of the comparator median that counts as on target
+
+
+def band(n, med):
+    """'below' / 'on target' / 'above' the comparator median, with a tolerance of TOL percent either side."""
+    if not med:
+        return "on target" if n == med else ("above" if n > med else "below")
+    gap = (n - med) / abs(med) * 100
+    return "on target" if abs(gap) <= TOL else "above" if gap > 0 else "below"
+
+
+def band_html(n, med):
+    b = band(n, med)
+    return f"<span class='band {b.split()[0]}'>{b}</span>"
+
+
+def range_bar(nums, marks=()):
+    """SVG box plot (lowest, 25th, median, 75th, highest) with the home college's value(s) marked as dots."""
+    lo, hi = min(nums), max(nums)
+    q1, med, q3 = statistics.quantiles(nums, n=4, method="inclusive") if len(nums) > 1 else (lo, lo, lo)
+    W, L, R = 320, 10, 10
+    x = lambda v: L + (W - L - R) * ((v - lo) / (hi - lo) if hi > lo else 0.5)
+    lab = lambda v, anchor, y=14: f"<text x='{x(v):.1f}' y='{y}' font-size='10' fill='#5a6472' text-anchor='{anchor}'>{v:,.4g}</text>"
+    dots = "".join(f"<circle cx='{x(m):.1f}' cy='30' r='6' fill='#f47230' stroke='#fff' stroke-width='2'><title>Marked: {m:g}</title></circle>"
+                   for m in marks)
+    return (f"<svg viewBox='0 0 {W} 52' role='img' aria-label='Range {lo:g} to {hi:g}, median {med:g}' style='width:100%;max-width:{W}px'>"
+            f"<line x1='{x(lo):.1f}' x2='{x(hi):.1f}' y1='30' y2='30' stroke='#9bb0c9'/>"
+            f"<line x1='{x(lo):.1f}' x2='{x(lo):.1f}' y1='24' y2='36' stroke='#9bb0c9'/><line x1='{x(hi):.1f}' x2='{x(hi):.1f}' y1='24' y2='36' stroke='#9bb0c9'/>"
+            f"<rect x='{x(q1):.1f}' y='22' width='{max(x(q3) - x(q1), 1):.1f}' height='16' fill='#c9d6ea' stroke='#6f8fb8'/>"
+            f"<line x1='{x(med):.1f}' x2='{x(med):.1f}' y1='20' y2='40' stroke='#1f3a5f' stroke-width='2'/>"
+            f"{lab(med, 'middle')}<text x='{x(lo):.1f}' y='50' font-size='10' fill='#5a6472'>{lo:,.4g}</text>"
+            f"<text x='{x(hi):.1f}' y='50' font-size='10' fill='#5a6472' text-anchor='end'>{hi:,.4g}</text>{dots}</svg>")
+
+
+def comparator_card(label, nums, mine, rank, who="Home"):
+    """Headline card for one figure and peer class: comparator median, the home value, its rank, and a range bar."""
+    med = statistics.median(nums)
+    vals = " / ".join(f"{n:g} {band_html(n, med)}" for _, n in mine) or "–"
+    ranks = " / ".join(f"{rank(n)} of {len(nums)}" for _, n in mine) or "–"
+    return (f"<div class='card ccard'><div class='note'>{escape(label)}</div><div class='trio'><div><div class='note'>Comparator median</div>"
+            f"<b>{med:g}</b></div><div><div class='note'>{escape(who)}</div><b>{vals}</b></div><div><div class='note'>Rank</div><b>{ranks}</b>"
+            f"</div></div>{range_bar(nums, [n for _, n in mine])}</div>")
+
+
 def topic_html(shown, clause, home=None, like=True):
     """Median, range, the home college's rank and gap, and a full ranked list for each countable figure.
     like=True ranks each peer class (faculty, academic professionals, classified; full- or part-time) on its own."""
     home = HOME if home is None else home
-    out, lists, series = [], [], []
+    out, lists, series, cards = [], [], [], []
     for label, vals in metrics(shown, clause):
         if not like:
             series.append((label, vals))
@@ -565,9 +645,12 @@ def topic_html(shown, clause, home=None, like=True):
         rank = lambda n: 1 + sum(x > n for x in nums)
         mine = [(r, n) for r, n in vals if r["college"] == home]
         card = "<br>".join(f"{escape(r['unit'])} ({escape(r['group'])}): <b>{n:g}</b>, rank {rank(n)} "
-                           f"of {len(nums)}, {n - med:+g} vs median <span class='note'>({check_label(r)})</span>" for r, n in mine)
+                           f"of {len(nums)}, {n - med:+g} vs median {band_html(n, med)} <span class='note'>({check_label(r)})</span>" for r, n in mine)
+        if mine:
+            cards.append(comparator_card(label, nums, mine, rank, home))
         out.append(f"<tr><td>{escape(label)}</td><td><b>{med:g}</b></td><td>{nums[-1]:g} to {nums[0]:g}</td>"
-                   f"<td>{len(nums)}<div class='note'>{check_mix(r for r, _ in vals)}</div></td><td>{card or '–'}</td></tr>")
+                   f"<td>{len(nums)}<div class='note'>{check_mix(r for r, _ in vals)}</div></td><td>{confidence_html(r for r, _ in vals)}</td>"
+                   f"<td>{card or '–'}</td></tr>")
         items = "".join(
             f"<tr{' class=home' if r['college'] == home else ''}><td>{rank(n)}</td><td>{escape(r['college'])}</td>"
             f"<td>{escape(r['unit'])} <span class='note'>{escape(r['group'])}</span></td><td><b>{n:g}</b></td><td>{check_label(r)}</td></tr>"
@@ -586,7 +669,9 @@ def topic_html(shown, clause, home=None, like=True):
             "of a days field); tables, ranges, formulas and text fields are shown below but not counted. "
             "Rank: highest = 1; ties share a rank. Each unit or group is ranked separately"
             + (", and only against its own peer class (like-for-like)." if like else "; all classes pooled.") + f"</p><p class='note'>{key}</p>"
-            "<table class='sum'><thead><tr><th>Figure</th><th>Median</th><th>Range</th><th>Records and how checked</th>"
+            + (f"<div class='cards'>{''.join(cards)}</div><p class='note'>Bar: lowest, 25th percentile, median, 75th percentile and highest "
+               f"of the comparators; the orange dot is {who}. On target = within {TOL}% of the median.</p>" if cards else "") +
+            "<table class='sum'><thead><tr><th>Figure</th><th>Median</th><th>Range</th><th>Records and how checked</th><th>Confidence</th>"
             f"<th>{who}: rank and gap</th></tr></thead><tbody>{''.join(out)}</tbody></table>{''.join(lists)}</details>")
 
 
@@ -1176,6 +1261,32 @@ def _rows_html(headers, rows):
             f"<tbody>{body}</tbody></table>")
 
 
+def trace_html(rep):
+    """'How this was found': the steps behind the report, in order, so a reader can check the sources before using it."""
+    from contractcomps import risk
+    steps = [("Read the proposal", f"{len(rep['pages'])} page(s), {len(rep['text'].split()):,} words: {rep['name']}")]
+    steps += [("Compared with an earlier version", f"{r['against']}: {r['added']} words added, {r['deleted']} deleted")
+              for r in rep["redlines"]] or [("Compared with an earlier version", "none given")]
+    found = [BY_KEY[x].label for x in rep["clauses"] if x in BY_KEY] + rep["terms"]
+    steps.append(("Recognized what it is about", ", ".join(found) if found else "nothing recognized, so no comparison was made"))
+    steps += [("Looked up comparable contracts", f"{b['title']}: {len(b['rows'])} contract record(s), each with its quote and page")
+              for b in rep["comparisons"]]
+    steps.append(("Checked the risk rules", f"{len(risk.RULES)} rules ({analyzer.SIDE} side), {len(rep['risks'])} matched"))
+    c = rep["cost"]
+    steps.append(("Costed it", f"workbook sheet '{c['sheet']}', {len(c['items'])} line item(s)" if c and c.get("items")
+                  else "no costing workbook given (an employee census can be used below)"))
+    cn = rep["counters"] or {}
+    if cn.get("options"):
+        checks = [ch for o in cn["options"] for ch in o["checks"]]
+        ok = sum(ch["status"] == "verified" for ch in checks)
+        steps.append(("Drafted counter options", f"{len(cn['options'])} option(s); {ok} of {len(checks)} borrowed quote(s) found on "
+                      f"their cited page" + ("" if ok == len(checks) else ": check the ones marked before using them")))
+    items = "".join(f"<li><span class='ok'>&#10003;</span> <b>{escape(a)}</b>: {escape(b)}</li>" for a, b in steps)
+    return (f"<details class='panel trace'><summary><b>How this was found</b> ({len(steps)} steps)</summary>"
+            f"<ol class='steps'>{items}</ol><p class='note'>Nothing here is guessed: each comparison row and counter citation below "
+            f"opens its quote and page.</p></details>")
+
+
 @app.get("/analyze/{token}", response_class=HTMLResponse)
 def analyze_report(token: str, request: Request):
     from contractcomps.drafting import LABEL
@@ -1212,7 +1323,14 @@ def analyze_report(token: str, request: Request):
     cn = rep["counters"]
     if cn and cn.get("options"):
         counters = f"<p><b>{escape(LABEL)}</b></p>" + "".join(
-            f"<div class='panel'><h3>Option {k}: {escape(o.get('title', ''))}</h3><blockquote>{escape(o.get('language', ''))}</blockquote>"
+            f"<div class='panel{' aside' if o.get('decision') == 'aside' else ''}'><h3>Option {k}: {escape(o.get('title', ''))}"
+            + (f" <span class='band {'on' if o['decision'] == 'use' else 'below'}'>{DECISIONS[o['decision']]}</span>" if o.get("decision") else "")
+            + f"</h3><blockquote>{escape(o.get('language', ''))}</blockquote>"
+            f"<details><summary>Changes from the proposal (tracked)</summary><div class='rl'>"
+            f"{_redline_html(analyzer.rl.redline(analyzer.rl.words(rep['text']), analyzer.rl.words(o.get('language', ''))))}</div></details>"
+            f"<form method='post' action='/analyze/{token}/counters/decide' class='bar'><input type='hidden' name='option' value='{k}'>"
+            f"<button class='btn' name='decision' value='use'>Use this option</button><button class='btn' name='decision' value='aside'>Set aside</button>"
+            + ("<button class='btn' name='decision' value=''>Undo</button>" if o.get("decision") else "") + "</form>"
             f"<p>Why: {escape(o.get('rationale', ''))}</p><p class='note'>Citations: {escape(o['status'])}</p><ul class='note'>"
             + "".join(f"<li>{escape(str(ch.get('contract')))}, PDF page {escape(str(ch.get('pdf_page')))} ({escape(ch['status'])}): "
                       f"\"{escape(str(ch.get('quote')))}\"</li>" for ch in o["checks"]) + "</ul></div>"
@@ -1223,6 +1341,7 @@ def analyze_report(token: str, request: Request):
                     + f"""<form method='post' action='/analyze/{token}/counters'><p class='note'>Drafts 2-3 counter options from the
 comparable contract language and checks every borrowed quote against its page. <b>This makes one paid model call.</b></p>
 <p>Article <input name='article' value='{escape(rep['article'])}' size='40'> terms <input name='terms' value='{escape(terms)}' size='50'></p>
+{precedent_picker([t for t in terms.split(',') if t])}
 <p class='note'>Terms: {escape(', '.join(list(TERMS) + SECTIONS['Wages']))}</p>
 <label><input type='checkbox' name='confirm' value='yes'> I approve one paid model call for this proposal</label>
 <button class='btn'>Draft counters</button>
@@ -1240,6 +1359,7 @@ placeholder="Paste the chatbot's reply here"></textarea><button class='btn'>Chec
 <div class='bar'><h2 style='margin:0'>{escape(rep['name'])}</h2><a class='btn' href='/analyze/{token}/report.docx'>Export to Word</a></div>
 <p class='note'>Recognized: {escape(', '.join([BY_KEY[x].label for x in rep['clauses'] if x in BY_KEY] + rep['terms']) or 'nothing')}.
 Comparators: {escape(KINDS[rep['kind']])}; home college {escape(rep['home'])} highlighted.</p>
+{trace_html(rep)}
 <details open class='panel'><summary><b>1. What changed</b></summary>{changed}</details>
 <details open class='panel' id='cost'><summary><b>2. What it costs</b></summary>{cost}</details>
 <details open class='panel'><summary><b>3. How it compares</b></summary>{comp}</details>
@@ -1270,13 +1390,17 @@ async def analyze_counters(token: str, request: Request):
         return RedirectResponse(f"/analyze/{token}#counters", status_code=303)
     terms = [t.strip() for t in str(form.get("terms") or "").split(",") if t.strip()]
     comps = phase4.comparators(terms, str(HERE / "phase3_results.csv"))
+    # precedent picker: leave out the contracts it showed that were unticked (contracts it didn't show stay in)
+    unticked = sorted(set(map(str, form.getlist("shown_precedent"))) - set(map(str, form.getlist("precedent"))))
+    comps = [q for q in comps if q["contract"] not in unticked]
     if not comps:
-        rep["counters"] = {"error": "No comparable contract language for those terms, so nothing to draft from."}
+        rep["counters"] = {"error": "No comparable contract language for those terms" + (" in the contracts left ticked" if unticked else "")
+                           + ", so nothing to draft from."}
         return RedirectResponse(f"/analyze/{token}", status_code=303)
     article = str(form.get("article") or rep["article"])
     if chat:
         from contractcomps.drafting import chat_prompt
-        rep["counters"] = {"prompt": chat_prompt(article, rep["text"], comps), "terms": terms}
+        rep["counters"] = {"prompt": chat_prompt(article, rep["text"], comps), "terms": terms, "unticked": unticked}
         return RedirectResponse(f"/analyze/{token}#counters", status_code=303)
     try:
         llm = instance.get_llm("counter drafts", LLM)
@@ -1284,6 +1408,41 @@ async def analyze_counters(token: str, request: Request):
     except Exception as e:   # no key, cap reached, network, or an unusable reply: say so, never showing the key
         rep["counters"] = {"error": "Drafting failed: " + instance.redact(e)}
     return RedirectResponse(f"/analyze/{token}", status_code=303)
+
+
+@app.post("/analyze/{token}/counters/decide")
+async def analyze_counters_decide(token: str, request: Request):
+    """Mark a counter option as used or set aside (held with the report in memory, like everything else on it)."""
+    rep = _report(token)
+    form = await request.form()
+    opts = (rep.get("counters") or {}).get("options") or []
+    try:
+        o = opts[int(str(form.get("option") or "")) - 1]
+    except (ValueError, IndexError):
+        raise HTTPException(404, "No such option")
+    d = str(form.get("decision") or "")
+    o["decision"] = d if d in DECISIONS else ""
+    return RedirectResponse(f"/analyze/{token}#counters", status_code=303)
+
+
+DECISIONS = {"use": "Using this", "aside": "Set aside"}
+
+
+def precedent_picker(terms):
+    """Checkboxes, all ticked, for each contract whose language the drafts would borrow from."""
+    import phase4
+    by = {}
+    for q in phase4.comparators(terms, str(HERE / "phase3_results.csv")):
+        by.setdefault(q["contract"], []).append(q)
+    if not by:
+        return "<p class='note'>No comparable contract language for these terms yet.</p>"
+    name = lambda f: " · ".join(contract_label(f)) if "_CC_" in f else f
+    boxes = "".join(f"<label class='cb'><input type='checkbox' name='precedent' value='{escape(f)}' checked> {escape(name(f))} "
+                    f"<input type='hidden' name='shown_precedent' value='{escape(f)}'><span class='note'>({len(qs)} quote(s), PDF page(s) {escape(', '.join(sorted({str(q['pdf_page']) for q in qs})))})</span></label>"
+                    for f, qs in sorted(by.items()))
+    return (f"<details class='panel'><summary><b>Precedent</b>: {len(by)} contract(s) the drafts may borrow from</summary>"
+            f"<p class='note'>Untick any contract you don't want used, e.g. a unit "
+            f"that isn't comparable. Every borrowed quote is still checked against its page.</p><div class='grid'>{boxes}</div></details>")
 
 
 @app.post("/analyze/{token}/counters/paste")
@@ -1295,6 +1454,7 @@ async def analyze_counters_paste(token: str, request: Request):
     cn = rep.get("counters") or {}
     form = await request.form()
     comps = phase4.comparators(cn.get("terms") or [], str(HERE / "phase3_results.csv"))
+    comps = [q for q in comps if q["contract"] not in (cn.get("unticked") or [])]
     try:
         rep["counters"] = {"options": parse_reply(str(form.get("reply") or ""), phase4.pages_lookup(comps))}
     except ValueError:
@@ -2351,6 +2511,7 @@ LEVER_FIELDS = (["years"] + [f"raise{y}{sfx}" for y in range(1, 7) for sfx in ["
                    "cap_ee_spouse", "cap_ee_children", "cap_family", "opt_out", "top_pct", "top_year", "top_group", "floor",
                    "floor_year", "floor_group"])
 META_FIELDS = ["side", "round", "date"]     # bargaining labels, not levers
+MAX_VERSIONS = 20   # earlier versions kept per scenario
 SIDES = {"union": "Union", "college": "College", "other": "Other"}
 SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]   # dataviz palette, fixed order
 
@@ -2386,6 +2547,8 @@ TIPS = {
     "floor_year": "The scenario year the pay floor starts.",
     "top_group": "Which group gets the new top step.",
     "floor_group": "Which group the pay floor covers.",
+    "envelope": "The most the college has approved for this settlement over the whole term, as a cost above steps as usual "
+                "(the fiscal impact). Each scenario's card shows the room left, or goes red with the amount over. Blank = no envelope.",
     "census": "Which loaded employee census to cost against. Load or check one on the Employee census screen.",
     "passphrase": "The costing passphrase set for this copy (CC_COSTING_PASSWORD). Ask whoever installed ContractComps.",
     "workbook": "The filled-in Census_Template_blank.xlsx. Use this instead of pasting the tabs below; its tabs are read in memory only.",
@@ -2488,8 +2651,21 @@ def cost_chart(base, res):
             f"each scenario; the table below has the numbers' style='width:100%;max-width:{W}px'>{grid}{axis}{marks}</svg>")
 
 
-def impact_cards(base, res):
-    """Headline per scenario: fiscal impact over the term (change vs baseline) and total cost over the term."""
+def envelope_card(ch, envelope):
+    """Fiscal impact against the approved settlement envelope: room left, or red with the overage. Never hides an overspend."""
+    if not envelope:
+        return ""
+    used = ch / envelope * 100
+    if ch > envelope:
+        return (f"<div class='env over'><b>Over the envelope by {_money(ch - envelope)}</b> ({used:.0f}% of {_money(envelope)})"
+                f"<div class='meter'><i style='width:100%'></i></div></div>")
+    return (f"<div class='env'>{_money(envelope - ch)} left of {_money(envelope)} ({used:.0f}% used)"
+            f"<div class='meter'><i style='width:{max(used, 0):.0f}%'></i></div></div>")
+
+
+def impact_cards(base, res, envelope=0.0):
+    """Headline per scenario: fiscal impact over the term (change vs baseline), total cost over the term, and, when an
+    approved settlement envelope is given, the room left or the overage."""
     n = len(base)
     cards = [f"<div class='card'><div class='note'>Baseline, {n} year(s)</div><div class='big'>{_money(sum(base.values()))}</div>"
              f"<div class='note'>total cost, steps as usual</div></div>"]
@@ -2497,8 +2673,60 @@ def impact_cards(base, res):
         ch, tot = sum(x["change"] for x in r["years"]), sum(x["scenario"] for x in r["years"])
         cards.append(f"<div class='card' style='border-top:4px solid {SERIES[i % len(SERIES)]}'><div class='note'>{escape(name)}</div>"
                      f"<div class='big'>{'+' if ch >= 0 else '-'}{_money(abs(ch))}</div><div class='note'>fiscal impact · "
-                     f"{_money(tot)} total over {len(r['years'])} year(s)</div></div>")
+                     f"{_money(tot)} total over {len(r['years'])} year(s)</div>{envelope_card(ch, envelope)}</div>")
     return f"<div class='cards'>{''.join(cards)}</div>"
+
+
+def _vs(v, ref):
+    """'+4.2% higher' / '-1.0% lower' against the reference value, green when cheaper for the employer, red when dearer."""
+    if not ref or abs(v - ref) < 0.5:
+        return ""
+    pct = (v - ref) / abs(ref) * 100
+    return f"<span class='{'up' if pct > 0 else 'down'}'>{pct:+.1f}% {'higher' if pct > 0 else 'lower'}</span> "
+
+
+def head_to_head(res, ref_name=None):
+    """Scenarios as columns, the same rows down the side, each compared with the reference scenario (first column):
+    the college's latest offer by default, so the union's ask reads as the cost above it.
+    Bottom row: the difference over the whole term. Totals only."""
+    if len(res) < 2:
+        return ""
+    ref_name = ref_name if ref_name in res else list(res)[0]
+    names = [ref_name] + [n for n in res if n != ref_name]
+    res = {n: res[n] for n in names}
+    ref = res[ref_name]
+    years = max(len(r["years"]) for r in res.values())
+    val = lambda r, y: next((x["scenario"] for x in r["years"] if x["year"] == y), None)
+    tot = lambda r, k: sum(x[k] for x in r["years"])
+    rows = [(f"Year {y} cost", lambda r, y=y: val(r, y), lambda y=y: val(ref, y)) for y in range(1, years + 1)]
+    rows += [("Total over the term", lambda r: tot(r, "scenario"), lambda: tot(ref, "scenario")),
+             ("Fiscal impact (vs. steps as usual)", lambda r: tot(r, "change"), lambda: tot(ref, "change")),
+             ("One-time payments", lambda r: tot(r, "one_time"), None),
+             ("Ongoing cost added in the last year", lambda r: r["years"][-1]["ongoing"], None)]
+    head = "".join(f"<th class='num'>{escape(n)}</th>" for n in names)
+    body = ""
+    for label, get, refget in rows:
+        cells = ""
+        for i, r in enumerate(res.values()):
+            v = get(r)
+            note = _vs(v, refget()) if refget and i and v is not None and refget() is not None else ""
+            cells += f"<td class='num{' ref' if i == 0 else ''}'>{note}{'–' if v is None else f'${v:,.0f}'}</td>"
+        body += f"<tr><td>{label}</td>{cells}</tr>"
+    diff = "".join("<td class='num ref'></td>" if i == 0 else
+                   f"<td class='num'><span class='gap {'up' if d > 0 else 'down'}'>{'+' if d >= 0 else '-'}${abs(d):,.0f}</span></td>"
+                   for i, d in enumerate(tot(r, "scenario") - tot(ref, "scenario") for r in res.values()))
+    body += f"<tr class='bottom'><td><b>Difference over the term vs. {escape(names[0])}</b></td>{diff}</tr>"
+    return (f"<h3>Head to head</h3><p class='note'>Each scenario against <b>{escape(names[0])}</b> (the college's latest offer "
+            f"when one is picked, else the latest dated). "
+            f"Red = costs the college more, green = costs less.</p>"
+            f"<table class='h2h'><thead><tr><th></th>{head}</tr></thead><tbody>{body}</tbody></table>")
+
+
+def reference(res, saved):
+    """The head-to-head reference: the latest-dated College scenario picked, else the latest picked (res is in date order)."""
+    names = list(res)
+    college = [n for n in names if saved.get(n, {}).get("side") == "college"]
+    return (college or names)[-1] if names else None
 
 
 def _scen_path():
@@ -2507,6 +2735,17 @@ def _scen_path():
 
 def saved_scenarios():
     return json.loads(_scen_path().read_text(encoding="utf-8")) if _scen_path().exists() else {}
+
+
+def versions(name, v):
+    """Earlier saved versions of a scenario, newest first, each with a Restore button."""
+    hist = v.get("_history") or []
+    if not hist:
+        return ""
+    rows = "".join(f"<li>{escape(h.get('_saved', ''))}: {escape(analyzer.describe(_levers(lambda k: str(h.get(k, '')).strip())[1], int(h.get('years') or 1)))}"
+                   f" <form method='post' action='/scenarios/restore' style='display:inline'><input type='hidden' name='name' value='{escape(name)}'>"
+                   f"<input type='hidden' name='version' value='{i}'><button class='btn'>Restore</button></form></li>" for i, h in enumerate(hist))
+    return f"<details><summary class='note'>{len(hist)} earlier version(s)</summary><ul class='note'>{rows}</ul></details>"
 
 
 def side_by_side(p, picked):
@@ -2519,7 +2758,8 @@ def side_by_side(p, picked):
 
 
 @app.get("/scenarios", response_class=HTMLResponse)
-def scenarios_page(request: Request, census: str = "", s: list[str] = Query(default=[]), error: str = ""):
+def scenarios_page(request: Request, census: str = "", s: list[str] = Query(default=[]), error: str = "", envelope: str = "",
+                   start: str = ""):
     if not _unlocked(request):
         return page("Scenarios", "<p><a href='/'>Back</a></p><p class='panel'>Costing is locked. <a href='/census'>Unlock it on the "
                                  "Employee census screen</a>.</p>")
@@ -2527,6 +2767,10 @@ def scenarios_page(request: Request, census: str = "", s: list[str] = Query(defa
     ready = {cid: p for cid, p in CENSUS.items() if not p["errors"]}
     err = f"<p class='panel' style='color:#a11'>{escape(error)}</p>" if error else ""
     result = ""
+    try:
+        env = max(float(envelope.replace("$", "").replace(",", "")), 0.0) if envelope.strip() else 0.0
+    except ValueError:
+        env, err = 0.0, err + "<p class='panel' style='color:#a11'>Settlement envelope must be a dollar amount, e.g. 1,500,000</p>"
     if census and s:
         try:
             p = _profile(census)
@@ -2549,9 +2793,10 @@ def scenarios_page(request: Request, census: str = "", s: list[str] = Query(defa
             notes = "".join(f"<li><b>{escape(n)}</b>: {escape(r['cite'])}" + (f". Not costed (inputs missing): "
                             f"{escape(', '.join(f'{k} x{v}' for k, v in r['missing'].items()))}" if r["missing"] else "") + "</li>"
                             for n, r in res.items())
-            result = (f"<div class='panel'><h2>Side by side</h2>{impact_cards(base, res)}{cost_chart(base, res)}"
+            result = (f"<div class='panel'><h2>Side by side</h2>{impact_cards(base, res, env)}{cost_chart(base, res)}"
                       f"<p class='note'>Totals only; nothing per employee. Baseline = steps "
                       f"as usual under current terms. Change and fiscal impact = scenario minus baseline, including one-time payments.</p>"
+                      f"{head_to_head(res, reference(res, saved))}<h3>By year</h3>"
                       f"<table><thead><tr><th>Year</th><th>Baseline</th>{head}</tr></thead><tbody>{body}</tbody></table>"
                       f"<ul class='note'>{notes}</ul>{breakdown(res)}</div>")
     copts = "".join(f"<option value='{cid}'{' selected' if cid == census else ''}>As of {escape(p['date'])} ({escape(p['fy'])}), "
@@ -2562,12 +2807,22 @@ def scenarios_page(request: Request, census: str = "", s: list[str] = Query(defa
     label = lambda v: " ".join(x for x in (SIDES.get(v.get("side"), ""), f"round {v['round']}" if v.get("round") else "",
                                             v.get("date", "")) if x)
     listing = "".join(f"<tr><td class='c'>{escape(n)}</td><td>{escape(label(v))}</td><td class='note'>{escape(analyzer.describe(_levers(lambda k: str(v.get(k, '')).strip())[1], int(v.get('years') or 1)))}</td>"
-                      f"<td><form method='post' action='/scenarios/delete'><input type='hidden' name='name' value='{escape(n)}'>"
-                      f"<button class='btn'>Delete</button></form></td></tr>" for n, v in ((n, saved[n]) for n in order))
+                      f"<td><a class='btn' href='/scenarios?{urlencode({'start': n})}#new' title='Open a new scenario filled in from this one, as the next round'>Next round</a> "
+                      f"<form method='post' action='/scenarios/delete' style='display:inline'><input type='hidden' name='name' value='{escape(n)}'>"
+                      f"<button class='btn'>Delete</button></form>{versions(n, v)}</td></tr>" for n, v in ((n, saved[n]) for n in order))
     run = (f"<form class='panel' method='get' action='/scenarios'><h2>Compare</h2><p>Census{tip('census')} <select name='census' title='{escape(TIPS["census"])}'>{copts}</select></p>"
-           f"<div class='grid'>{boxes}</div><button class='btn'>Cost side by side</button></form>" if ready and saved else
+           f"<div class='grid'>{boxes}</div><p>Settlement envelope{tip('envelope')} $<input name='envelope' size='11' placeholder='optional' "
+           f"value='{escape(envelope)}' title='{escape(TIPS["envelope"])}'> over the term</p><button class='btn'>Cost side by side</button></form>" if ready and saved else
            "<p class='panel'>" + ("No employee census is loaded: <a href='/census'>load one</a>. " if not ready else "")
            + ("Save a scenario below to compare." if not saved else "") + "</p>")
+    prefill_note, prefill_js = "", ""
+    if start in saved:   # "Next round": the form starts from that scenario's inputs, one round on
+        vals = {k: v for k, v in saved[start].items() if not k.startswith("_")}
+        vals["round"] = str(int(vals["round"]) + 1) if str(vals.get("round", "")).isdigit() else ""
+        vals["date"], vals["name"] = "", f"{start} (next round)"[:60]
+        prefill_note = f"<p class='note'>Filled in from <b>{escape(start)}</b>. Change what moved, give the date, and save.</p>"
+        prefill_js = ("<script>(function(v){for(var k in v){var e=document.querySelector('#new [name=\"'+k+'\"]');if(!e)continue;"
+                      "if(e.type==='checkbox')e.checked=!!v[k];else e.value=v[k];}})(" + json.dumps(vals).replace("<", "\\u003c") + ");</script>")
     month_opts = "".join(f"<option value='{(k + 6) % 12 + 1}'>{m}</option>" for k, m in enumerate(FY_MONTHS))
     raise_inputs = ("<table class='raises'><thead><tr><th>Raise %</th>" + "".join(f"<th>Year {y}</th>" for y in range(1, 7))
                     + "</tr></thead><tbody>" + "".join(
@@ -2578,7 +2833,7 @@ def scenarios_page(request: Request, census: str = "", s: list[str] = Query(defa
 <div class='panel'><h2>Saved scenarios</h2><p class='note'>A scenario is a set of inputs (raises, a lump sum, step freeze, health caps),
 not employee data. Saved on this computer only (scenarios.json in the app's data folder), never in the repository.</p>
 <table><thead><tr><th>Name</th><th>Bargaining round</th><th>Inputs</th><th></th></tr></thead><tbody>{listing}</tbody></table></div>
-{with_tips(f"""<form class='panel' method='post' action='/scenarios'><h3>New scenario</h3>
+{with_tips(f"""<form class='panel' id='new' method='post' action='/scenarios'><h3>New scenario</h3>{prefill_note}
 <p>Name{tip('name')} <input name='name' size='30' placeholder='e.g. 3% / 3% with $1,000 ratification'> years{tip('years')} <input name='years' size='2' value='3'></p>
 {meta_inputs()}
 {raise_inputs}<p>First raise starts in year{tip('raise_from')} <input name='raise_from' size='2' value='1'> month{tip('month')} <select name='month'>{month_opts}</select></p>
@@ -2588,7 +2843,7 @@ not employee data. Saved on this computer only (scenarios.json in the app's data
 <p>No step movement in year(s){tip('freeze')} <input name='freeze' size='6' placeholder='e.g. 2'> · employer health cap $/month{tip('cap')}: employee
 <input name='cap_ee_only' size='5'> +spouse <input name='cap_ee_spouse' size='5'> +children <input name='cap_ee_children' size='5'>
 family <input name='cap_family' size='5'> · opt-out $/month{tip('opt_out')} <input name='opt_out' size='5'></p>
-{college_levers()}<button class='btn'>Save scenario</button></form>""")}""")
+{college_levers()}<button class='btn'>Save scenario</button></form>""")}{prefill_js}""")
 
 
 @app.post("/scenarios")
@@ -2607,7 +2862,33 @@ async def scenarios_save(request: Request):
     saved = saved_scenarios()
     if g("date") and not re.match(r"^\d{4}-\d{2}-\d{2}$", g("date")):
         return scenarios_page(request, s=[], error="Date must be YYYY-MM-DD")
-    saved[name] = {k: g(k) for k in LEVER_FIELDS + META_FIELDS if g(k)}
+    entry = {k: g(k) for k in LEVER_FIELDS + META_FIELDS if g(k)}
+    prev = saved.get(name)
+    if prev:   # saving over a name keeps the old inputs as an earlier version that can be restored
+        hist = prev.pop("_history", [])
+        if prev != entry:
+            hist = [{**prev, "_saved": time.strftime("%Y-%m-%d %H:%M")}] + hist
+        entry["_history"] = hist[:MAX_VERSIONS]
+    saved[name] = entry
+    _scen_path().write_text(json.dumps(saved, indent=1), encoding="utf-8")
+    return RedirectResponse("/scenarios", status_code=303)
+
+
+@app.post("/scenarios/restore")
+async def scenarios_restore(request: Request):
+    """Put an earlier version back as the current inputs; the current inputs become an earlier version."""
+    if not _unlocked(request):
+        raise HTTPException(403, "Unlock costing first")
+    form = await request.form()
+    saved, name = saved_scenarios(), str(form.get("name") or "")
+    try:
+        cur, i = saved[name], int(str(form.get("version") or ""))
+        hist = cur.pop("_history", [])
+        old = {k: v for k, v in hist.pop(i).items() if k != "_saved"}
+    except (KeyError, ValueError, IndexError):
+        raise HTTPException(404, "No such version")
+    old["_history"] = ([{**cur, "_saved": time.strftime("%Y-%m-%d %H:%M")}] + hist)[:MAX_VERSIONS]
+    saved[name] = old
     _scen_path().write_text(json.dumps(saved, indent=1), encoding="utf-8")
     return RedirectResponse("/scenarios", status_code=303)
 

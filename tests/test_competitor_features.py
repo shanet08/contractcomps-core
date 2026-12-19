@@ -236,3 +236,59 @@ def test_breakdown_combines_small_classes():
                  "classes": {"U classified C1": {"employees": 7, "change": 700.0}, "U classified C2": {"employees": 2, "change": 200.0}}}}
     html = web.breakdown(res)
     assert "U classified C1" in html and "C2" not in html and "other (groups under 5)" in html and "+200" in html
+
+
+def test_head_to_head_compares_with_the_college_offer():
+    yr = lambda y, s, ch, ot=0.0: {"year": y, "scenario": s, "change": ch, "one_time": ot, "ongoing": ch - ot}
+    res = {"Union ask": {"years": [yr(1, 1_050_000.0, 50_000.0), yr(2, 1_100_000.0, 80_000.0)]},
+           "Counter": {"years": [yr(1, 1_020_000.0, 20_000.0, 5_000.0), yr(2, 1_040_000.0, 20_000.0)]}}
+    ref = web.reference(res, {"Union ask": {"side": "union"}, "Counter": {"side": "college"}})
+    html = web.head_to_head(res, ref)
+    assert ref == "Counter" and "against <b>Counter</b>" in html and "Difference over the term vs. Counter" in html
+    assert "+2.9% higher" in html and "gap up'>+$90,000" in html and "$5,000" in html
+    assert html.index(">Counter</th>") < html.index(">Union ask</th>")   # reference is the first column
+    assert web.reference(res, {}) == "Counter"   # no sides: the latest dated
+    assert web.head_to_head({"Only": res["Counter"]}) == ""
+
+
+def test_envelope_card_shows_room_or_overage():
+    res = {"A": {"years": [{"year": 1, "scenario": 1_030_000.0, "change": 30_000.0}]},
+           "B": {"years": [{"year": 1, "scenario": 1_060_000.0, "change": 60_000.0}]}}
+    html = web.impact_cards({1: 1_000_000.0}, res, 50_000.0)
+    assert "$20K left of $50K (60% used)" in html and "Over the envelope by $10K" in html and "env over" in html
+    assert "env" not in web.impact_cards({1: 1_000_000.0}, res).replace("envelope", "")
+    assert "Settlement envelope must be a dollar amount" in c.get("/scenarios?envelope=lots", auth=AUTH).text
+
+
+def test_comparator_card_has_median_home_rank_and_range():
+    nums = [5.0, 4.0, 3.0, 2.0, 1.0]
+    rank = lambda n: 1 + sum(x > n for x in nums)
+    html = web.comparator_card("Raise % · Faculty FT", nums, [({}, 2.0)], rank, "Lane CC")
+    assert "Comparator median</div><b>3</b>" in html and "<b>2 <span class='band below'>below</span></b>" in html and "4 of 5" in html
+    assert "<rect" in html and "Marked: 2" in html and "Lane CC</div>" in html
+    assert "<circle" not in web.range_bar([1.0, 1.0])
+
+
+def test_saving_over_a_name_keeps_versions_and_restores():
+    c.post("/scenarios", data={"name": "Offer", "years": "2", "raise1": "2", "side": "college", "round": "1"}, auth=AUTH)
+    c.post("/scenarios", data={"name": "Offer", "years": "2", "raise1": "2.5", "side": "college", "round": "1"}, auth=AUTH)
+    c.post("/scenarios", data={"name": "Offer", "years": "2", "raise1": "2.5", "side": "college", "round": "1"}, auth=AUTH)  # unchanged: no new version
+    saved = web.saved_scenarios()["Offer"]
+    assert saved["raise1"] == "2.5" and [h["raise1"] for h in saved["_history"]] == ["2"]
+    html = c.get("/scenarios", auth=AUTH).text
+    assert "1 earlier version(s)" in html and "Next round" in html
+    assert c.post("/scenarios/restore", data={"name": "Offer", "version": "0"}, auth=AUTH, follow_redirects=False).status_code == 303
+    saved = web.saved_scenarios()["Offer"]
+    assert saved["raise1"] == "2" and saved["_history"][0]["raise1"] == "2.5"
+    assert c.post("/scenarios/restore", data={"name": "Offer", "version": "5"}, auth=AUTH).status_code == 404
+    nxt = c.get("/scenarios?start=Offer", auth=AUTH).text
+    assert "Filled in from <b>Offer</b>" in nxt and '"round": "2"' in nxt and '"name": "Offer (next round)"' in nxt
+    c.post("/scenarios/delete", data={"name": "Offer"}, auth=AUTH)
+
+
+def test_confidence_and_on_target_band():
+    ok, cl = {"final": "ok"}, {"final": "claude_accepted"}
+    assert web.confidence([ok, ok]) == 1 and web.confidence([ok] * 5) == 4 and web.confidence([ok] * 4) == 3
+    assert web.confidence([cl] * 6) == 2 and web.confidence([ok, ok, ok, cl, cl]) == 3
+    assert "Confidence high" in web.confidence_html([ok] * 5) and "5 machine-checked" in web.confidence_html([ok] * 5)
+    assert web.band(3.1, 3.0) == "on target" and web.band(2.5, 3.0) == "below" and web.band(3.4, 3.0) == "above"

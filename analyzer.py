@@ -252,7 +252,8 @@ def write_docx(rep, out):
     if rep["counters"] and rep["counters"].get("options"):
         doc.add_paragraph(LABEL).runs[0].bold = True
         for k, o in enumerate(rep["counters"]["options"], 1):
-            doc.add_heading(f"Option {k}: {o.get('title', '')}", 3)
+            mark = {"use": " (team: using this)", "aside": " (team: set aside)"}.get(o.get("decision"), "")
+            doc.add_heading(f"Option {k}: {o.get('title', '')}{mark}", 3)
             doc.add_paragraph(o.get("language", ""))
             doc.add_paragraph(f"Why: {o.get('rationale', '')}")
             doc.add_paragraph(f"Citations: {o['status']}")

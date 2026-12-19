@@ -171,6 +171,7 @@ def test_ranked_list_highlights_home():
             for col, n in (("Lane CC", "10"), ("Rogue CC", "11"), ("Klamath CC", "12"))]
     html = web.topic_html(rows, "holidays", "Rogue CC")
     assert "Ranked list: Holiday count" in html and "<tr class=home><td>2</td><td>Rogue CC" in html
+    assert "<b>Confidence</b> (bars)" in html and "<b>High</b>: 5+ records and 80%+" in html
 
 
 def test_home_none_clears_default(monkeypatch):

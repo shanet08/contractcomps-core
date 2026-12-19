@@ -132,7 +132,7 @@ def test_topic_panel_skips_other_units_and_text_and_lists_each_home_contract(mon
                                          "fields": {"personal_days": v, "holidays_named": "New Year's Day"}}
     shown = [row("Lane CC", "Faculty", "2"), row("Lane CC", "Classified", "24 hours per year"),
              row("Blue Mtn", "Faculty", "1 day"), row("COCC", "Faculty", "3 days per year")]
-    html = app.topic_html(shown, "holidays")
+    html = __import__("re").sub(r"<svg.*?</svg>", "", app.topic_html(shown, "holidays"))   # drawing coordinates aren't values
     assert "Holidays named" not in html and "24" not in html
     assert "rank 2 of 3" in html and html.count("vs median") == 1
     assert app.in_unit("27 months", "month") and not app.in_unit("2 years", "month")

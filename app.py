@@ -392,6 +392,7 @@ tr.bottom td{border-top:2px solid #1f3a5f}.gap{display:inline-block;padding:3px 
 .gap.up{background:#c0392b}.gap.down{background:#1e8449}
 .env{margin-top:8px;font-size:12px;color:#17663a}.env.over{color:#a11}.meter{height:6px;background:#e1e4e8;border-radius:3px;margin-top:4px;overflow:hidden}
 .meter i{display:block;height:100%;background:#1e8449}.env.over .meter i{background:#c0392b}
+.ccard{min-width:300px}.trio{display:flex;gap:18px;margin:4px 0}.trio b{font-size:20px}
 footer{padding:16px 24px;font-size:12px;color:#5a6472}"""
 
 
@@ -551,11 +552,39 @@ def like_toggle(base, like):
             f"<a href='{base}{'0' if on else '1'}'>Turn {'off' if on else 'on'}</a></p>")
 
 
+def range_bar(nums, marks=()):
+    """SVG box plot (lowest, 25th, median, 75th, highest) with the home college's value(s) marked as dots."""
+    lo, hi = min(nums), max(nums)
+    q1, med, q3 = statistics.quantiles(nums, n=4, method="inclusive") if len(nums) > 1 else (lo, lo, lo)
+    W, L, R = 320, 10, 10
+    x = lambda v: L + (W - L - R) * ((v - lo) / (hi - lo) if hi > lo else 0.5)
+    lab = lambda v, anchor, y=14: f"<text x='{x(v):.1f}' y='{y}' font-size='10' fill='#5a6472' text-anchor='{anchor}'>{v:,.4g}</text>"
+    dots = "".join(f"<circle cx='{x(m):.1f}' cy='30' r='6' fill='#f47230' stroke='#fff' stroke-width='2'><title>Home: {m:g}</title></circle>"
+                   for m in marks)
+    return (f"<svg viewBox='0 0 {W} 52' role='img' aria-label='Range {lo:g} to {hi:g}, median {med:g}' style='width:100%;max-width:{W}px'>"
+            f"<line x1='{x(lo):.1f}' x2='{x(hi):.1f}' y1='30' y2='30' stroke='#9bb0c9'/>"
+            f"<line x1='{x(lo):.1f}' x2='{x(lo):.1f}' y1='24' y2='36' stroke='#9bb0c9'/><line x1='{x(hi):.1f}' x2='{x(hi):.1f}' y1='24' y2='36' stroke='#9bb0c9'/>"
+            f"<rect x='{x(q1):.1f}' y='22' width='{max(x(q3) - x(q1), 1):.1f}' height='16' fill='#c9d6ea' stroke='#6f8fb8'/>"
+            f"<line x1='{x(med):.1f}' x2='{x(med):.1f}' y1='20' y2='40' stroke='#1f3a5f' stroke-width='2'/>"
+            f"{lab(med, 'middle')}<text x='{x(lo):.1f}' y='50' font-size='10' fill='#5a6472'>{lo:,.4g}</text>"
+            f"<text x='{x(hi):.1f}' y='50' font-size='10' fill='#5a6472' text-anchor='end'>{hi:,.4g}</text>{dots}</svg>")
+
+
+def comparator_card(label, nums, mine, rank):
+    """Headline card for one figure and peer class: comparator median, the home value, its rank, and a range bar."""
+    med = statistics.median(nums)
+    vals = " / ".join(f"{n:g}" for _, n in mine) or "–"
+    ranks = " / ".join(f"{rank(n)} of {len(nums)}" for _, n in mine) or "–"
+    return (f"<div class='card ccard'><div class='note'>{escape(label)}</div><div class='trio'><div><div class='note'>Comparator median</div>"
+            f"<b>{med:g}</b></div><div><div class='note'>Home</div><b>{vals}</b></div><div><div class='note'>Rank</div><b>{ranks}</b>"
+            f"</div></div>{range_bar(nums, [n for _, n in mine])}</div>")
+
+
 def topic_html(shown, clause, home=None, like=True):
     """Median, range, the home college's rank and gap, and a full ranked list for each countable figure.
     like=True ranks each peer class (faculty, academic professionals, classified; full- or part-time) on its own."""
     home = HOME if home is None else home
-    out, lists, series = [], [], []
+    out, lists, series, cards = [], [], [], []
     for label, vals in metrics(shown, clause):
         if not like:
             series.append((label, vals))
@@ -571,6 +600,8 @@ def topic_html(shown, clause, home=None, like=True):
         mine = [(r, n) for r, n in vals if r["college"] == home]
         card = "<br>".join(f"{escape(r['unit'])} ({escape(r['group'])}): <b>{n:g}</b>, rank {rank(n)} "
                            f"of {len(nums)}, {n - med:+g} vs median <span class='note'>({check_label(r)})</span>" for r, n in mine)
+        if mine:
+            cards.append(comparator_card(label, nums, mine, rank))
         out.append(f"<tr><td>{escape(label)}</td><td><b>{med:g}</b></td><td>{nums[-1]:g} to {nums[0]:g}</td>"
                    f"<td>{len(nums)}<div class='note'>{check_mix(r for r, _ in vals)}</div></td><td>{card or '–'}</td></tr>")
         items = "".join(
@@ -591,6 +622,8 @@ def topic_html(shown, clause, home=None, like=True):
             "of a days field); tables, ranges, formulas and text fields are shown below but not counted. "
             "Rank: highest = 1; ties share a rank. Each unit or group is ranked separately"
             + (", and only against its own peer class (like-for-like)." if like else "; all classes pooled.") + f"</p><p class='note'>{key}</p>"
+            + (f"<div class='cards'>{''.join(cards)}</div><p class='note'>Bar: lowest, 25th percentile, median, 75th percentile and highest "
+               f"of the comparators; the orange dot is {who}.</p>" if cards else "") +
             "<table class='sum'><thead><tr><th>Figure</th><th>Median</th><th>Range</th><th>Records and how checked</th>"
             f"<th>{who}: rank and gap</th></tr></thead><tbody>{''.join(out)}</tbody></table>{''.join(lists)}</details>")
 

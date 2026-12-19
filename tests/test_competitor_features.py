@@ -255,3 +255,12 @@ def test_envelope_card_shows_room_or_overage():
     assert "$20K left of $50K (60% used)" in html and "Over the envelope by $10K" in html and "env over" in html
     assert "env" not in web.impact_cards({1: 1_000_000.0}, res).replace("envelope", "")
     assert "Settlement envelope must be a dollar amount" in c.get("/scenarios?envelope=lots", auth=AUTH).text
+
+
+def test_comparator_card_has_median_home_rank_and_range():
+    nums = [5.0, 4.0, 3.0, 2.0, 1.0]
+    rank = lambda n: 1 + sum(x > n for x in nums)
+    html = web.comparator_card("Raise % · Faculty FT", nums, [({}, 2.0)], rank)
+    assert "Comparator median</div><b>3</b>" in html and "<b>2</b>" in html and "4 of 5" in html
+    assert "<rect" in html and "Home: 2" in html
+    assert "<circle" not in web.range_bar([1.0, 1.0])

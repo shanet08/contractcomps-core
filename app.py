@@ -424,7 +424,7 @@ footer{padding:16px 28px;font-size:12px;color:#8a93a0;max-width:1280px}"""
 
 NAV = (("Compare", (("Overview", "/"), ("Topics", "/?clause=wage_increase"), ("Total compensation", "/totalcomp"))),
        ("Prepare", (("Proposal analyzer", "/analyze"), ("Scenarios", "/scenarios"), ("Employee census", "/census"))),
-       ("Track", (("Contracts and settlements", "/contracts"), ("Search", "/search"), ("Peer groups", "/peers"),
+       ("Track", (("Peer groups", "/peers"), ("Contracts and settlements", "/contracts"), ("Search", "/search"),
                   ("Contract library", "/library"))))
 # Sidebar links keep the comparison scope (type, comparators, home, like-for-like) and mark the current screen.
 NAV_JS = """<script>(function(){var u=new URL(location.href),q=u.searchParams,clause=q.has('clause');

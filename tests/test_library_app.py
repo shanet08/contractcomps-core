@@ -1,6 +1,7 @@
 """Library flow end to end in one process: a college submits, the hub matches it against the public copy,
 accepts and publishes, and a college copy pulls the release. Runs in a temp folder, never the repo."""
 import io, os, shutil
+from pathlib import Path
 os.environ["CC_PASSWORD"] = "pw"
 import pytest
 from fastapi.testclient import TestClient
@@ -116,7 +117,7 @@ def test_census_rates_tab_is_prefilled_from_the_library(hub, monkeypatch):
 
 def test_only_decisions_marked_ok_to_share_reach_other_colleges(hub, monkeypatch, tmp_path):
     from contractcomps import reviews as rv
-    shutil.copy(web.REVIEWS.parent / "extractions.csv", hub / "extractions.csv")
+    shutil.copy(Path(web.__file__).parent / "extractions.csv", hub / "extractions.csv")
     rec = next(r for r in web.load(hub / "extractions.csv") if r["final"] == "ok" and r["college"] == "Lane CC")
     other = next(r for r in web.load(hub / "extractions.csv") if r["final"] == "ok" and r["file"] != rec["file"])
     rogue = next(r for r in web.load(hub / "extractions.csv") if r["final"] == "ok" and r["college"] == "Rogue CC")

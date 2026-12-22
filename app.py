@@ -1960,6 +1960,11 @@ def census_page(request: Request, error: str = ""):
     rates_note = (f"<p class='note'>Prefilled from the contract library ({escape(HOME)}, plan year {escape(rates_year)}; "
                   f"{escape(library_note())}). Change any line as needed: your changes stay in this copy, in memory only.</p>"
                   if rates_year else "")
+    costs = cs.employer_costs(_public("employer_costs.csv"))
+    rates_pre = cs.add_statutory(rates_pre, costs)
+    rates_note += ("<p class='note'>Social Security, Medicare, Paid Leave Oregon and the Workers' Benefit Fund are filled in from published "
+                   "rates. Fill in your own PERS, unemployment and workers' comp rates; a line left blank is not costed and is listed as a warning. "
+                   "Add a row for any other cost.</p>" + employer_cost_table(costs))
     loaded = ""
     for cid, p in CENSUS.items():
         tot = cs.totals(p)
@@ -1997,7 +2002,7 @@ placeholder='2026-27' size='8'> source{tip('source_report')} <input name='source
 
 @app.get("/census/template.xlsx")
 def census_template():
-    return Response(cs.template_xlsx(), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    return Response(cs.template_xlsx(cs.employer_costs(_public("employer_costs.csv"))), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     headers={"Content-Disposition": "attachment; filename=Census_Template_blank.xlsx"})
 
 
@@ -3048,15 +3053,33 @@ def _levers(g):
     only = lambda k: {"groups": [g(k)]} if g(k) in RAISE_GROUPS else {}
     new_top = [{"year": int(g("top_year") or 1), "pct": num("top_pct"), **only("top_group")}] if num("top_pct") else []
     floor = {"amount": num("floor"), "year": int(g("floor_year") or 1), **only("floor_group")} if num("floor") else None
+    other = []
+    for i in OTHER_COSTS:
+        v = num(f"other{i}_value")
+        if not v:
+            if g(f"other{i}_name"):
+                raise ValueError(f"Other employer cost: give an amount for {g(f'other{i}_name')}")
+            continue
+        basis = g(f"other{i}_basis") or "pct"
+        if v < 0 or (basis == "pct" and v > 100):
+            raise ValueError("Other employer cost must be above 0, and a percent of pay at most 100")
+        line = {"pct": v / 100} if basis == "pct" else {"per_fte": v * (12 if basis == "per_month" else 1)}
+        name = g(f"other{i}_name")[:60] or f"other employer cost {i}"
+        if any(x["name"] == name for x in other):
+            raise ValueError("Give each other employer cost its own name")
+        other.append({"name": name, "line": line, "year": int(g(f"other{i}_year") or 1), **only(f"other{i}_group")})
     return years, {"raises": raises, "lumps": lumps, "freeze": [int(x) for x in re.findall(r"\d", g("freeze"))],
-                   "health_cap": cap or None, "opt_out_monthly": num("opt_out"), "new_top": new_top, "floor": floor}
+                   "health_cap": cap or None, "opt_out_monthly": num("opt_out"), "new_top": new_top, "floor": floor,
+                   "other_costs": other}
 
 
 RAISE_GROUPS = {"ft_faculty": "FT faculty", "pt_faculty": "PT faculty", "classified": "Classified"}   # census group names
+OTHER_COSTS = (1, 2)     # rows of "other employer cost" on the scenario form
 LEVER_FIELDS = (["years"] + [f"raise{y}{sfx}" for y in range(1, 7) for sfx in ["", *(f"_{g}" for g in RAISE_GROUPS)]]
                 + ["raise_from", "month", "lump", "lump_year", "lump_min_fte", "lump_top", "lump_pers", "freeze", "cap_ee_only",
                    "cap_ee_spouse", "cap_ee_children", "cap_family", "opt_out", "top_pct", "top_year", "top_group", "floor",
-                   "floor_year", "floor_group"])
+                   "floor_year", "floor_group"]
+                + [f"other{i}_{k}" for i in OTHER_COSTS for k in ("name", "value", "basis", "year", "group")])
 META_FIELDS = ["side", "round", "date"]     # bargaining labels, not levers
 MAX_VERSIONS = 20   # earlier versions kept per scenario
 SIDES = {"union": "Union", "college": "College", "other": "Other"}
@@ -3094,6 +3117,8 @@ TIPS = {
     "floor_year": "The scenario year the pay floor starts.",
     "top_group": "Which group gets the new top step.",
     "floor_group": "Which group the pay floor covers.",
+    "other": "A new cost the college takes on, on top of the Rates tab, e.g. paying the employees' 0.6% share of Paid Leave "
+             "Oregon, or a VEBA contribution. A percent is of all pay, with no wage cap. Dollars are per 1.0 FTE, prorated for part-time.",
     "envelope": "The bargaining parameters the board approved, as one total for the whole term: all new cost, step movement "
                 "and raises together, above today's cost with no steps and no raise. Each scenario's card shows the room left, or "
                 "goes red with the amount over. Blank = none.",
@@ -3124,10 +3149,23 @@ def with_tips(html):
     """Also put each field's tip in its title, so hovering the box itself explains it."""
     for name in set(re.findall(r"name='([a-z0-9_]+)'", html)):
         key = ("raise_group" if "_" in name else "raise") if name.startswith("raise") and name != "raise_from" else \
-              "cap" if name.startswith("cap_") else name
+              "cap" if name.startswith("cap_") else "other" if name.startswith("other") else name
         if key in TIPS:
             html = html.replace(f"name='{name}'", f"title='{escape(TIPS[key])}' name='{name}'")
     return html
+
+
+def employer_cost_table(costs):
+    """Payroll taxes and paid leave: the rate, who pays, and whether a community college owes it, each with its source."""
+    owes = {"Y": "Yes", "N": "No", "Check": "Ask payroll"}
+    amt = lambda r: f"{r['value']}%" if r["basis"] == "pct" else f"${r['value']} per FTE"
+    rows = "".join(f"<tr><td class='c'>{escape(r['name'])}</td><td>{escape(r['fiscal_year'])}</td><td>{escape(amt(r))}"
+                   f"{' up to $' + format(int(r['wage_cap']), ',') if r['wage_cap'] else ''}</td><td>{escape(r['paid_by'])}</td>"
+                   f"<td>{escape(owes[r['college_pays']])}</td><td class='note'>{escape(r['note'])}. <a href='{escape(r['source'])}' target='_blank' "
+                   f"rel='noopener'>Source</a>, checked {escape(r['checked'])}</td></tr>" for r in costs)
+    return (f"<details><summary>Payroll taxes and paid leave: rates and who pays</summary><table><thead><tr><th>Cost</th><th>Fiscal year</th>"
+            f"<th>Rate</th><th>Who pays</th><th>Does a community college owe it?</th><th>Notes</th></tr></thead><tbody>{rows}</tbody></table>"
+            f"</details>") if rows else ""
 
 
 def _group_select(name):
@@ -3140,7 +3178,15 @@ def college_levers():
     return (f"<p>Add a step above the top{tip('top_pct')} <input name='top_pct' size='4'>% above the current top, from year "
             f"<input name='top_year' size='2' value='1'> for {_group_select('top_group')}</p>"
             f"<p>Pay floor{tip('floor')} $<input name='floor' size='7'> per year at 1.0 FTE, from year <input name='floor_year' size='2' value='1'>"
-            f" for {_group_select('floor_group')}</p>")
+            f" for {_group_select('floor_group')}</p>"
+            + "".join(f"<p>Other employer cost {i}{tip('other')} <input name='other{i}_name' size='34' list='other_names' "
+                      f"placeholder='e.g. employees&#x27; Paid Leave share'> <input name='other{i}_value' size='6' aria-label='Amount'> "
+                      f"<select name='other{i}_basis' aria-label='Basis'><option value='pct'>% of pay</option>"
+                      f"<option value='per_fte'>$ per FTE per year</option><option value='per_month'>$ per FTE per month</option></select>, "
+                      f"from year <input name='other{i}_year' size='2' value='1'> for {_group_select(f'other{i}_group')}</p>"
+                      for i in OTHER_COSTS)
+            + "<datalist id='other_names'><option>Employees' share of Paid Leave Oregon</option><option>VEBA contribution</option>"
+              "<option>Local payroll tax</option></datalist>")
 
 
 def meta_inputs(name_value="", side="", date=""):
@@ -3399,7 +3445,7 @@ def scenarios_page(request: Request, census: str = "", s: list[str] = Query(defa
                         for sfx, label in [("", "All groups"), *((f"_{g}", l) for g, l in RAISE_GROUPS.items())])
                     + "</tbody></table><p class='note'>A group's own row replaces the All groups raise for that group in that year.</p>")
     return page("Scenarios", f"""<p><a href="/">Back to comparisons</a> · <a href="/census">Employee census</a></p>{err}{run}{result}
-<div class='panel'><h2>Saved scenarios</h2><p class='note'>A scenario is a set of inputs (raises, a lump sum, step freeze, health caps),
+<div class='panel'><h2>Saved scenarios</h2><p class='note'>A scenario is a set of inputs (raises, a lump sum, step freeze, health caps, other employer costs),
 not employee data. Saved on this computer only (scenarios.json in the app's data folder), never in the repository.</p>
 <table><thead><tr><th>Name</th><th>Bargaining round</th><th>Inputs</th><th></th></tr></thead><tbody>{listing}</tbody></table></div>
 {with_tips(f"""<form class='panel' id='new' method='post' action='/scenarios'><h3>New scenario</h3>{prefill_note}

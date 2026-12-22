@@ -206,3 +206,35 @@ def test_status_quo_has_no_step_movement_or_raise():
     y1, y2 = cc.project(p["rows"], p["groups"], years=2, raises=[{"year": 2, "pct": 3.0, "month": 7}])
     assert y1["status_quo"] == y1["baseline"]["total"]["total"]          # year 1: already placed
     assert y2["status_quo"] == y1["status_quo"] < y2["baseline"]["total"]["total"]   # a would have moved a step
+
+
+def test_statutory_costs_prefill_the_rates_tab():
+    costs = cs.employer_costs(DATA / "employer_costs.csv")
+    text = cs.add_statutory("line\tbasis\tvalue\nmedicare\tpct\t1.4\npers_employer_opsrp\tpct\t20\npers_pickup\tpct\t6", costs)
+    p = cs.build((HDR, [row("a", salary=200000, level="", payroll_step="", off_schedule="Y")]), cs.read_text(text), RULES, SNAP, SCHED, PREM)
+    assert not p["errors"], p["errors"]
+    y1, y2 = cc.project(p["rows"], p["groups"], years=2)
+    a, b = y1["baseline"]["total"], y2["baseline"]["total"]
+    assert a["paid_leave_oregon"] == 738 and b["paid_leave_oregon"] == 769.2         # 0.4% up to that year's wage cap
+    assert a["social_security"] == 11439 and a["medicare"] == 2800                   # a line already given is kept
+    assert (a["workers_benefit_fund"], b["workers_benefit_fund"]) == (21.84, 24.96)
+    assert not [k for k in a if "transit" in k or "eugene" in k]                     # community colleges are exempt
+    assert any("workers_comp: no value" in w for w in p["warnings"]) and not any("social_security" in w for w in p["warnings"])
+    t = cs.read_xlsx(cs.template_xlsx(costs))["rates"][1]
+    assert [r["wage_cap"] for r in t if r["line"] == "paid_leave_oregon"] == ["184500", "192300"]
+
+
+def test_line_that_starts_in_a_later_year_is_flagged():
+    p = rates_profile(("paid_leave_oregon", "0.4", "2027-28"))
+    assert any("paid_leave_oregon: no rate for 2026-27" in w for w in p["warnings"])
+
+
+def test_other_employer_cost_starts_in_its_year_for_its_group():
+    p = profile([row("a", fte="0.5", salary=20000)])
+    x = [{"name": "PLO share", "line": {"pct": 0.006}, "year": 2, "groups": ["classified"]},
+         {"name": "total", "line": {"per_fte": 600}, "year": 1},                     # a name can't overwrite a cost line
+         {"name": "not mine", "line": {"pct": 0.5}, "year": 1, "groups": ["ft_faculty"]}]
+    y1, y2 = cc.project(p["rows"], p["groups"], years=2, freeze=[1, 2], other_costs=x)
+    assert y1["ongoing_change"] == 300 and y1["scenario"]["total"]["added: total"] == 300
+    s = y2["scenario"]["total"]
+    assert s["added: PLO share"] == round(s["salary"] * 0.006, 2) and "added: not mine" not in s

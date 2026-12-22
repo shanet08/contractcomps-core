@@ -304,6 +304,10 @@ def describe(levers, years):
     if levers.get("floor"):
         f = levers["floor"]
         parts.append(f"from year {f.get('year', 1)} pay floor ${f['amount']:,.0f} per 1.0 FTE{grp(f)}")
+    for x in levers.get("other_costs", ()):
+        l = x["line"]
+        parts.append(f"from year {x['year']} {x['name']} " + (f"{l['pct'] * 100:g}% of pay" if "pct" in l else f"${l['per_fte']:,.0f} per 1.0 FTE a year")
+                     + grp(x))
     if levers.get("opt_out_monthly") is not None:
         parts.append(f"opt-out ${levers['opt_out_monthly']:,.0f}/month")
     return "; ".join(parts)

@@ -121,6 +121,25 @@ def pdf_pages(data):
     return read_pages(io.BytesIO(data))
 
 
+def ocr_pages(data, scale=3, engine=None):
+    """Scanned PDF bytes -> page text by local OCR (pip install pypdfium2 rapidocr_onnxruntime; free, no model calls).
+    printed_page is left None: OCR'd footers are not trusted for citations."""
+    import numpy, pypdfium2
+    if engine is None:
+        from rapidocr_onnxruntime import RapidOCR
+        engine = RapidOCR()
+    out = []
+    for i, page in enumerate(pypdfium2.PdfDocument(data), 1):
+        result, _ = engine(numpy.asarray(page.render(scale=scale).to_pil().convert("RGB")))
+        out.append({"pdf_page": i, "printed_page": None, "text": "\n".join(r[1] for r in result or [])})
+    return out
+
+
+def latest(records):
+    """Last record per (kind, id): a re-done record is appended, never rewritten in place."""
+    return {(r["kind"], r["id"]): r for r in records}
+
+
 def store_ids(path):
     return {(r["kind"], r["id"]) for r in read_store(path)}
 

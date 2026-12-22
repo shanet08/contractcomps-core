@@ -2,6 +2,7 @@
 
 Usage:  python collect.py            (downloads new files, re-reads all)
         python collect.py --force    (download everything again)
+        python collect.py --ocr      (also read image-only pages by free local OCR: pip install pypdfium2 rapidocr_onnxruntime)
 Outputs: pdfs/ (the files), report.csv, report.md, state.json (hashes for change detection).
 Nothing is sent anywhere. Share report.md with Claude to see what needs fixing."""
 import csv, hashlib, json, os, re, sys, urllib.request, urllib.error
@@ -10,13 +11,14 @@ try:                      # use the Windows/macOS certificate store (fixes "unab
     truststore.inject_into_ssl()
 except ImportError:
     pass
-from contractcomps.pdftext import read_pages, needs_ocr
+from contractcomps.pdftext import read_pages, needs_ocr, load_ocr, ocr_scanned
 from contractcomps.taxonomy import COMMUNITY_COLLEGE
 from contractcomps.extract import candidate_pages
 from contractcomps.verify import looks_like_toc
 
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) ContractComps-collector/0.1"
 FORCE = "--force" in sys.argv
+OCR = "--ocr" in sys.argv
 
 
 def slug(*parts):
@@ -78,6 +80,10 @@ def main():
         else:
             row["status"] = "cached"
         try:
+            if OCR and not load_ocr(dest):
+                from contractcomps.erb import ocr_pages
+                if done := ocr_scanned(dest, ocr_pages):
+                    row["note"] = f"{row['note']} OCR read PDF pages {done}".strip()
             row.update(analyze(dest))
         except Exception as e:
             row.update(status="READ FAILED", note=f"{type(e).__name__}: {e}")

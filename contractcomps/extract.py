@@ -205,6 +205,10 @@ def _record(pages, clause, item, group):
            "quote": item.get("quote"), "fields": item.get("fields"),
            "gaps": v.get("gaps", False), "spans_to": v.get("spans_to"),
            "problems": list(v["problems"])}
+    if v["found_on"] and any(p.get("ocr") for p in pages
+                             if v["found_on"] <= p["pdf_page"] <= (v.get("spans_to") or v["found_on"])):
+        rec["ocr"] = True
+        rec["problems"].append("page read by OCR; check the quote and numbers against the page image")
     fields = item.get("fields") if isinstance(item.get("fields"), dict) else {}
     for f, allowed in clause.choices:      # fixed-list fields, e.g. payment_type
         val = str(fields.get(f) or "").strip().lower()
@@ -253,10 +257,11 @@ def extract_clause(pages, clause, llm, exclude=(), groups=()):
 
 def agree(a, b):
     """Two runs agree if both verified and quote numbers and page match.
-    A quote with left-out text ('...') always goes to a person, even if both runs agree."""
+    A quote with left-out text ('...') always goes to a person, even if both runs agree.
+    So does one from an OCR'd page: a misread number would match itself."""
     if a["status"] != "verified" or b["status"] != "verified":
         return False
-    if a.get("gaps") or b.get("gaps"):
+    if a.get("gaps") or b.get("gaps") or a.get("ocr") or b.get("ocr"):
         return False
     if a.get("payment_type") != b.get("payment_type"):
         return False

@@ -1,7 +1,7 @@
 """Page-aware PDF text. Keeps PDF page index AND the printed page number,
 because they differ (a first-pass error we saw: cites drifted by one page)."""
-import re
-from pypdf import PdfReader
+import hashlib, io, json, os, re
+from pypdf import PdfReader, PdfWriter
 
 # "12", "Page 12", "Page 12 of 65", "- 12 -"
 FOOTER = re.compile(r"[-\u2013\s]*(?:page\s*)?(\d{1,3})(?:\s*of\s*\d{1,3})?[-\u2013\s]*", re.I)
@@ -10,13 +10,49 @@ FOOTER = re.compile(r"[-\u2013\s]*(?:page\s*)?(\d{1,3})(?:\s*of\s*\d{1,3})?[-\u2
 def read_pages(path):
     """Return list of dicts: {pdf_page (1-based), printed_page or None, text}.
     Printed page: footer number found by position (lowest numeric text on the
-    page), then gaps filled from the document's page-numbering offset."""
-    out = []
+    page), then gaps filled from the document's page-numbering offset.
+    A page read by OCR (see ocr_scanned) carries ocr=True: its text can hold misreads."""
+    out, scanned = [], load_ocr(path)
     for i, page in enumerate(PdfReader(path).pages, start=1):
         text = page.extract_text() or ""
+        if str(i) in scanned:
+            out.append({"pdf_page": i, "printed_page": None, "text": scanned[str(i)], "ocr": True})
+            continue
         printed = footer_by_position(page) or printed_number(text)
         out.append({"pdf_page": i, "printed_page": printed, "text": text})
     return fill_printed_gaps(out)
+
+
+def _sha(path):
+    with open(path, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
+def load_ocr(path):
+    """{pdf page as text: OCR'd text} saved beside the PDF, or {} (none, or the PDF has changed since)."""
+    side = f"{path}.ocr.json"
+    if not isinstance(path, (str, os.PathLike)) or not os.path.exists(side):
+        return {}
+    with open(side, encoding="utf-8") as f:
+        saved = json.load(f)
+    return saved["pages"] if saved["sha256"] == _sha(path) else {}
+
+
+def ocr_scanned(path, ocr, min_chars=200):
+    """OCR only the pages with almost no text and save the result beside the PDF (<file>.ocr.json); the PDF is
+    not changed. ocr(pdf bytes) -> pages, e.g. erb.ocr_pages. Returns the PDF page numbers read."""
+    pages, w = PdfReader(path).pages, PdfWriter()
+    had = {i: len(t) for i, p in enumerate(pages, 1) if len(t := (p.extract_text() or "").strip()) < min_chars}
+    if not had:
+        return []
+    for i in had:
+        w.add_page(pages[i - 1])
+    buf = io.BytesIO()
+    w.write(buf)
+    text = {str(i): r["text"] for i, r in zip(had, ocr(buf.getvalue())) if len(r["text"].strip()) > had[i]}
+    with open(f"{path}.ocr.json", "w", encoding="utf-8") as f:
+        json.dump({"sha256": _sha(path), "pages": text}, f, ensure_ascii=False)
+    return [int(i) for i in text]
 
 
 def footer_by_position(page, bottom_fraction=0.18):

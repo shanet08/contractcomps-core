@@ -13697,6 +13697,84 @@
   "review": "ok",
   "second_run_status": "verified"
  },
+ "Umpqua_CC_Full_time_Faculty_UCCFA_2025_2028.pdf|grievance|all": {
+  "clause": "grievance",
+  "group": "all",
+  "group_as_named": "all",
+  "status": "number_mismatch",
+  "pdf_page": 69,
+  "model_page": 69,
+  "printed_page": 69,
+  "quote": "A. DEFINITIONS\n1. A \u201cgrievance\u201d shall mean a complaint by an employee or employees of Umpqua Community College or of the Umpqua Community College Unit of the Oregon Education Association, hereinafter called the Association, that there has been a violation of any provision of this contract.",
+  "fields": {
+   "definition": "contract_only",
+   "step_count": 3,
+   "filing_days": "fifteen (15) days",
+   "binding_arbitration": "yes",
+   "arbitrator_cost": "The College and the Association share equally any joint costs of the arbitration procedure such as the fee and expense of the arbitrator and the cost of the hearing room."
+  },
+  "gaps": false,
+  "spans_to": null,
+  "problems": [
+   "numbers in value not in quote: ['15']"
+  ],
+  "definition": "contract_only",
+  "binding_arbitration": "yes",
+  "review": "needs_review",
+  "second_run_status": "unverified"
+ },
+ "Umpqua_CC_Full_time_Faculty_UCCFA_2025_2028.pdf|grievance|all #2": {
+  "clause": "grievance",
+  "group": "all #2",
+  "group_as_named": "all #2",
+  "status": "verified",
+  "pdf_page": 69,
+  "model_page": 69,
+  "printed_page": 69,
+  "quote": "An employee shall be responsible for instituting the first step of the grievance procedure by presentation of a Grievance Conference Request Form (Appendix B) to the immediate administrator within fifteen (15) days after the facts upon which the grievance is based first occur or first become known to the employee, or the grievance will be deemed waived.",
+  "fields": {
+   "definition": null,
+   "step_count": null,
+   "filing_days": "fifteen (15) days",
+   "binding_arbitration": null,
+   "arbitrator_cost": null
+  },
+  "gaps": false,
+  "spans_to": null,
+  "problems": [
+   "group returned only by the second run"
+  ],
+  "definition": "",
+  "binding_arbitration": "",
+  "review": "needs_review",
+  "second_run_status": "only_in_second_run"
+ },
+ "Umpqua_CC_Full_time_Faculty_UCCFA_2025_2028.pdf|grievance|all #3": {
+  "clause": "grievance",
+  "group": "all #3",
+  "group_as_named": "all #3",
+  "status": "verified",
+  "pdf_page": 70,
+  "model_page": 70,
+  "printed_page": 70,
+  "quote": "e.  A decision of the arbitrator shall, within the scope of their authority, be binding upon the parties.\n \nE. COSTS OF ARBITRATION \nThe College and the Association will share equally any joint costs of the arbitration procedure such as the fee and expense of the arbitrator and the cost of the hearing room.",
+  "fields": {
+   "definition": null,
+   "step_count": null,
+   "filing_days": null,
+   "binding_arbitration": "yes",
+   "arbitrator_cost": "shared equally by the College and the Association"
+  },
+  "gaps": false,
+  "spans_to": null,
+  "problems": [
+   "group returned only by the second run"
+  ],
+  "definition": "",
+  "binding_arbitration": "yes",
+  "review": "needs_review",
+  "second_run_status": "only_in_second_run"
+ },
  "Umpqua_CC_Full_time_Faculty_UCCFA_2025_2028.pdf|evaluation|probationary faculty": {
   "clause": "evaluation",
   "group": "probationary faculty",
@@ -13981,31 +14059,5 @@
   "problems": [],
   "review": "ok",
   "second_run_status": "verified"
- },
- "Umpqua_CC_Full_time_Faculty_UCCFA_2025_2028.pdf|grievance|all": {
-  "clause": "grievance",
-  "group": "all",
-  "group_as_named": "all",
-  "status": "number_mismatch",
-  "pdf_page": 69,
-  "model_page": 69,
-  "printed_page": 69,
-  "quote": "A. DEFINITIONS\n1. A \u201cgrievance\u201d shall mean a complaint by an employee or employees of Umpqua Community College or of the Umpqua Community College Unit of the Oregon Education Association, hereinafter called the Association, that there has been a violation of any provision of this contract.",
-  "fields": {
-   "definition": "contract_only",
-   "step_count": 3,
-   "filing_days": "fifteen (15) days",
-   "binding_arbitration": "yes",
-   "arbitrator_cost": "The College and the Association share equally any joint costs of the arbitration procedure such as the fee and expense of the arbitrator and the cost of the hearing room."
-  },
-  "gaps": false,
-  "spans_to": null,
-  "problems": [
-   "numbers in value not in quote: ['15']"
-  ],
-  "definition": "contract_only",
-  "binding_arbitration": "yes",
-  "review": "needs_review",
-  "second_run_status": "unverified"
  }
 }

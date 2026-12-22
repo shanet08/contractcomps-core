@@ -5,6 +5,8 @@
   python erb_index.py fetch [orders|awards] [--limit N]
                                           download each PDF into memory, keep its page text in erb_text/erb.jsonl.gz,
                                           drop the PDF. One request per second; re-running skips what is stored.
+  python erb_index.py ocr [--limit N]     re-download the scanned ones (no text layer) and read them by local OCR
+                                          (pip install pypdfium2 rapidocr_onnxruntime). Free; re-running skips done ones.
 
 Search (/search in the app) then covers these texts, each linked to the state's PDF."""
 import csv, os, sys, time
@@ -79,5 +81,33 @@ def fetch():
     print("\n".join(report[:5] + failed[:20]))
 
 
+def ocr():
+    """OCR'd text is appended as a newer record for the same document; the app and search keep the latest."""
+    from rapidocr_onnxruntime import RapidOCR
+    engine = RapidOCR()
+    todo = [r for r in erb.latest(erb.read_store(STORE)).values() if (r.get("scan_suspected") or r.get("ocr"))
+            and r.get("ocr") != erb.OCR_VERSION]
+    limit = int(arg("--limit", 0)) or None
+    done, still, failed = 0, [], []
+    for r in todo[:limit]:
+        try:
+            data = erb.fetch(r["url"])
+            if not data.startswith(b"%PDF"):
+                raise ValueError("not a PDF")
+            pages = erb.ocr_pages(data, engine=engine)
+        except Exception as e:
+            failed.append(f"{r['kind']} {r['id']} {r['url']}: {type(e).__name__}: {e}")
+            continue
+        erb.append_store(STORE, dict(r, pages=pages, ocr=erb.OCR_VERSION, scan_suspected=needs_ocr(pages)))
+        done += 1
+        if needs_ocr(pages):
+            still.append(f"{r['kind']} {r['id']} {r['url']}")
+        print(f"{done}/{len(todo[:limit])} {r['kind']} {r['id']}: {sum(len(p['text']) for p in pages)} chars")
+    report = [f"OCR'd this run: {done} of {len(todo)} scanned", f"Still little text after OCR: {len(still)}",
+              f"Failed: {len(failed)}", ""] + still + failed
+    open(os.path.join(OUT, "ocr_report.md"), "w", encoding="utf-8").write("\n".join(report) + "\n")
+    print("\n".join(report[:3] + failed[:20]))
+
+
 if __name__ == "__main__":
-    {"index": index, "fetch": fetch}[sys.argv[1] if len(sys.argv) > 1 else "index"]()
+    {"index": index, "fetch": fetch, "ocr": ocr}[sys.argv[1] if len(sys.argv) > 1 else "index"]()

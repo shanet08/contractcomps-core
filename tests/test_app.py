@@ -300,7 +300,7 @@ def test_dated_health_record_and_schedule_points():
 
 
 def test_totalcomp_page_with_like_toggle_and_step():
-    for q in ("", "?like=0", "?step=5"):
+    for q in ("", "?like=0", "?step=5", "?kind=classified&home=Lane+CC&like=1&step="):
         assert c.get(f"/totalcomp{q}", auth=AUTH).status_code == 200
 
 
@@ -369,3 +369,14 @@ def test_accepted_records_name_who_confirmed_them():
     r = {"final": "accepted", "reviewer_note": "", "reviewer": "Pat Lee", "review_date": "2026-12-05"}
     assert web.status_text(r) == "Accepted by Pat Lee on 2026-12-05"
     assert web.status_text({"final": "accepted", "reviewer_note": ""}) == "Accepted by a person (name not recorded)"
+
+
+def test_browser_errors_get_a_readable_page_scripts_keep_json():
+    html = {"accept": "text/html"}
+    r = c.get("/?clause=nope", auth=AUTH, headers=html)
+    assert r.status_code == 404 and "Go back" in r.text and "Unknown clause" in r.text
+    r = c.get("/totalcomp?kind=zz", auth=AUTH, headers=html)
+    assert "Go back" in r.text
+    assert c.get("/?clause=nope", auth=AUTH).json()["detail"] == "Unknown clause"
+    r = c.get("/", headers=html)
+    assert r.status_code == 401 and r.headers["www-authenticate"] == "Basic"

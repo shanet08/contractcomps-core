@@ -299,3 +299,23 @@ def test_confidence_and_on_target_band():
     assert web.confidence([cl] * 6) == 2 and web.confidence([ok, ok, ok, cl, cl]) == 3
     assert "Confidence high" in web.confidence_html([ok] * 5) and "5 machine-checked" in web.confidence_html([ok] * 5)
     assert web.band(3.1, 3.0) == "on target" and web.band(2.5, 3.0) == "below" and web.band(3.4, 3.0) == "above"
+
+
+def test_other_employer_cost_saves_describes_and_validates():
+    data = {"name": "PLO", "years": "2", "other1_name": "Employees' share <b>", "other1_value": "0.6", "other1_year": "2",
+            "other1_group": "classified", "other2_name": "VEBA", "other2_value": "50", "other2_basis": "per_month"}
+    c.post("/scenarios", data=data, auth=AUTH)
+    _, lev = web._levers(lambda k: str(web.saved_scenarios()["PLO"].get(k, "")))
+    assert [x["line"] for x in lev["other_costs"]] == [{"pct": 0.006}, {"per_fte": 600.0}]
+    html = c.get("/scenarios", auth=AUTH).text
+    assert "0.6% of pay for classified" in html and "VEBA $600 per 1.0 FTE a year" in html and "share <b>" not in html
+    c.post("/scenarios/delete", data={"name": "PLO"}, auth=AUTH)
+    for bad in ({"other1_name": "VEBA"}, {"other1_value": "-1"}, {"other1_value": "101"},
+                {"other1_name": "A", "other1_value": "1", "other2_name": "A", "other2_value": "1"}):
+        assert "ther employer cost" in c.post("/scenarios", data={"name": "Bad", **bad}, auth=AUTH).text.split("Saved scenarios")[0]
+    assert "Bad" not in web.saved_scenarios()
+
+
+def test_census_screen_shows_payroll_taxes_and_who_pays():
+    html = c.get("/census", auth=AUTH).text
+    assert "paid_leave_oregon\tpct\t0.4\t184500" in html and "TriMet payroll tax" in html and "Does a community college owe it?" in html

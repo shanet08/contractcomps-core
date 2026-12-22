@@ -182,7 +182,7 @@ def read_rates(hdr, rows, units, fy=""):
     rates[unit]["by_year"][scenario year] (a full rates dict), e.g. the 2027-29 PERS employer rate.
     A row for a year already over is used only where the census year has no row of its own, with a warning."""
     rates, pickup, errors = {u: {"pers_employer": {}, "lines": {}} for u in units}, {}, []
-    now, past, later, warnings = [], [], {}, []      # later: {scenario year: [row]}
+    now, past, later, blank, warnings = [], [], {}, [], []      # later: {scenario year: [row]}
     base_year = int(fy[:4]) if re.match(r"^\d{4}-\d{2}$", fy or "") else None
 
     def units_of(r):
@@ -207,7 +207,10 @@ def read_rates(hdr, rows, units, fy=""):
 
     for r in rows:
         name, basis, v = (r.get("line") or "").strip(), (r.get("basis (pct / per_fte / per_month)") or r.get("basis") or "").strip(), _num(r.get("value"))
-        if not name or r.get("value") in (None, ""):
+        if not name:
+            continue
+        if r.get("value") in (None, ""):
+            blank.append(name)
             continue
         if v is None or basis not in ("pct", "per_fte", "per_month") or (basis == "pct" and not 0 <= v <= 100):
             errors.append(f"Rates line {name}: basis must be pct, per_fte or per_month, and a pct value is a percent from 0 to 100")
@@ -229,6 +232,11 @@ def read_rates(hdr, rows, units, fy=""):
             warnings.append(f"Rates line {name}: no {fy} row, so the latest earlier rate is used ({ry} on file)")
     for row in now:
         apply_row(rates, *row)
+    filled = {row[1] for rs in later.values() for row in rs}
+    known = {n for _, n in have} | {x[2] for x in past}
+    warnings += [f"Rates line {n}: no value, so it is not costed" for n in dict.fromkeys(blank) if n not in known | filled]
+    warnings += [f"Rates line {n}: no rate for {fy or 'the census year'}, so it is costed only from its first later year"
+                 for n in sorted(filled - known)]
     current = rates
     for y in sorted(later):
         current = {u: {**x, "pers_employer": dict(x["pers_employer"]), "lines": {k: dict(l) for k, l in x["lines"].items()}}
@@ -238,6 +246,27 @@ def read_rates(hdr, rows, units, fy=""):
         for u in units:
             rates[u].setdefault("by_year", {})[y] = current[u]
     return rates, pickup, errors, warnings
+
+
+def employer_costs(path):
+    """Rows of the published payroll tax and paid leave file (data/employer_costs.csv)."""
+    return list(csv.DictReader(open(path, encoding="utf-8-sig"))) if path else []
+
+
+def add_statutory(text, costs):
+    """Rates-tab text with the statutory lines a college pays added, except lines the text already has. Lines each
+    employer has its own rate for (PERS, unemployment, workers' comp) are added blank, so a missing one is visible."""
+    hdr, rows = read_text(text)
+    hdr = hdr + [h for h in RATE_COLS if h not in hdr]
+    have = {r.get("line") for r in rows}
+    rows += [r for r in costs if r["line"] and r["college_pays"] == "Y" and r["line"] not in have]
+    have |= {r.get("line") for r in rows}
+    rows += [{"line": x, "basis": "pct"} for x in RATE_LINES if x not in have]
+    out = io.StringIO()
+    w = csv.DictWriter(out, hdr, delimiter="\t", lineterminator="\n", extrasaction="ignore", restval="")
+    w.writeheader()
+    w.writerows(rows)
+    return out.getvalue()
 
 
 def read_rules(rows, needed):
@@ -344,7 +373,7 @@ GUIDE = {"row_code": "Any unique made-up code (a row number is fine). Never an e
          "vision_plan": "As on the rate sheet", "coverage_tier": "ee_only, ee_spouse, ee_children, family or waived",
          "pers_tier": "tier1_2, opsrp or not_member", "status": "Optional. active, leave_without_pay, sabbatical or vacant_budgeted"}
 RATE_GUIDE = {"line": "Cost line name. pers_employer_tier1_2, pers_employer_opsrp and pers_pickup feed PERS; any other name "
-                      "(social_security, medicare, unemployment, workers_comp, ...) is an employer payroll cost.",
+                      "(social_security, medicare, paid_leave_oregon, unemployment, ...) is an employer payroll cost.",
               "basis": "pct = percent of pay; per_fte = $ per 1.0 FTE per year; per_month = $ per 1.0 FTE per month.",
               "value": "The rate. For pct write the percent as shown: 1.45 means 1.45%, 20.5 means 20.5%.",
               "wage_cap": "Optional. Pay above this annual amount is not charged (e.g. the Social Security wage base).",
@@ -365,10 +394,12 @@ SNAP_GUIDE = {"field": "Leave these three names as they are.", "value": "Fill in
               "help": "What each field means."}
 RATE_LINES = ["pers_employer_tier1_2", "pers_employer_opsrp", "pers_pickup", "social_security", "medicare", "unemployment",
               "workers_comp"]
+RATE_COLS = ["line", "basis", "value", "wage_cap", "applies_to_units", "fiscal_year", "source"]
 
 
-def template_xlsx():
-    """Blank census workbook (README, Census, Snapshot, Rates, Unit rules) whose headers are exactly what build() reads."""
+def template_xlsx(costs=()):
+    """Blank census workbook (README, Census, Snapshot, Rates, Unit rules) whose headers are exactly what build() reads.
+    costs: employer_costs() rows, to fill in the statutory lines on the Rates tab."""
     import openpyxl
     from openpyxl.comments import Comment
     from openpyxl.styles import Font
@@ -395,8 +426,8 @@ def template_xlsx():
     for title, rows in [("Census", [FIELDS]),
                         ("Snapshot", [["field", "value", "help"], ["snapshot_date", "", "YYYY-MM-DD, the date the payroll report was run"],
                                       ["fiscal_year", "", "e.g. 2026-27"], ["source_report", "", "Which report the rows came from"]]),
-                        ("Rates", [["line", "basis", "value", "wage_cap", "applies_to_units", "fiscal_year", "source"]]
-                         + [[x, "pct"] for x in RATE_LINES]),
+                        ("Rates", [RATE_COLS] + [[_num(r[h]) if h in ("value", "wage_cap") else r.get(h, "") for h in RATE_COLS]
+                                                 for r in read_text(add_statutory("", costs))[1]]),
                         ("Unit rules", [RULE_FIELDS])]:
         s = wb.create_sheet(title)
         for r in rows:

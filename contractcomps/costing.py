@@ -186,6 +186,9 @@ def _year(rows, states, groups, y, lev, with_lumps):
             terms = dict(terms, opt_out_monthly=lev["opt_out_monthly"])
         by_year = g["rates"].get("by_year") or {}
         rates = by_year[max(k for k in by_year if k <= y)] if any(k <= y for k in by_year) else g["rates"]
+        added = {f"added: {x['name']}": x["line"] for x in (lev["other_costs"] if lev else ()) if x["year"] <= y and _in(x, r)}
+        if added:
+            rates = dict(rates, lines={**(rates.get("lines") or {}), **added})
         if "pers_pickup_pct" in rates:      # a pickup that changes in a later year
             terms = dict(terms, pers_pickup_pct=rates["pers_pickup_pct"])
         c = cost_employee(e, terms, rates)
@@ -204,7 +207,8 @@ def _year(rows, states, groups, y, lev, with_lumps):
     return {"total": tot, "groups": by, "classes": cls}, nxt
 
 
-def project(rows, groups, years=1, raises=(), lumps=(), freeze=(), health_cap=None, opt_out_monthly=None, new_top=(), floor=None):
+def project(rows, groups, years=1, raises=(), lumps=(), freeze=(), health_cap=None, opt_out_monthly=None, new_top=(), floor=None,
+            other_costs=()):
     """Cost a census year by year: baseline (steps as usual, current terms) and the scenario (the levers).
 
     rows: census rows from census.load(): unit, group, level, payroll_step, fte, salary (base pay), extra_pay,
@@ -216,15 +220,17 @@ def project(rows, groups, years=1, raises=(), lumps=(), freeze=(), health_cap=No
     freeze: scenario years with no step movement; health_cap {tier: $/month}; opt_out_monthly: $/month.
     new_top: [{"year", "pct", "groups"}] adds a step above the top, pct above the old top, from that year (people at the
              top reach it at their next step movement). floor: {"amount": $ per 1.0 FTE per year, "year", "groups"}.
+    other_costs: [{"name", "line": {"pct": share} or {"per_fte": $ per year}, "year", "groups"}] new employer costs from that
+             year on, e.g. paying the employees' share of Paid Leave Oregon.
     Year 1 is the census fiscal year: rows are already placed; only rows with step_in_year1 move that year.
     Returns per year: status quo total (no steps, no raise), baseline, scenario (incl. lump sums), ongoing change,
     one-time change, change by line.
     Totals only: nothing per employee."""
     lev = {"raises": raises, "lumps": lumps, "freeze": set(freeze), "health_cap": health_cap, "opt_out_monthly": opt_out_monthly,
-           "new_top": new_top, "floor": floor}
+           "new_top": new_top, "floor": floor, "other_costs": other_costs}
     start = [(r["payroll_step"], 1.0) for r in rows]
     still = {"raises": (), "lumps": (), "freeze": set(range(1, years + 1)), "health_cap": None, "opt_out_monthly": None,
-             "new_top": (), "floor": None}   # status quo: no step movement, no raise, current terms
+             "new_top": (), "floor": None, "other_costs": ()}   # status quo: no step movement, no raise, current terms
     bs, ss, out = start, start, []
     for y in range(1, years + 1):
         frozen, _ = _year(rows, start, groups, y, still, False)

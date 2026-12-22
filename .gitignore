@@ -21,3 +21,6 @@ erb_text/
 
 # This copy's settings, encrypted API key and usage log (CC_DATA)
 instance/
+
+# Local launcher (copy of start_contractcomps.example.cmd)
+start_contractcomps.cmd

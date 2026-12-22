@@ -78,6 +78,17 @@ def test_match_accept_publish_and_pull(hub, monkeypatch):
     assert "board_packet" in reg and "2026-27" in reg and "extraction pending" in reg
     assert (hub / "manifest.csv").read_text().splitlines()[-1] == "Lane CC,Faculty LCCEA,BoardDocs item 7.2"
 
+    # an update replaces the checkout: the hub's accepted files come back from the data volume
+    fresh = hub.parent / "fresh"
+    fresh.mkdir()
+    shutil.copy(Path(web.__file__).parent / "manifest.csv", fresh / "manifest.csv")
+    monkeypatch.setattr(web, "HERE", fresh)
+    web._restore_hub()
+    web._restore_hub()                                   # a second restart adds no duplicate manifest rows
+    assert (fresh / "pdfs" / "Lane_CC_Faculty_LCCEA.pdf").exists() and (fresh / "library.csv").read_text() == reg
+    assert (fresh / "manifest.csv").read_text() == (hub / "manifest.csv").read_text()
+    monkeypatch.setattr(web, "HERE", hub)
+
     assert "Published a release" in c.post("/library/publish", data={"admin": "adm"}, auth=AUTH).text
     rel = c.get("/library/release.zip", headers={"x-library-token": "tok2"})
     assert rel.status_code == 200

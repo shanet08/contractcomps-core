@@ -7360,20 +7360,6 @@
   },
   "problems": []
  },
- "Mt_Hood_CC_Child_Development_and_Family_Support_OSEA_2026.pdf|grievance|all": {
-  "clause": "grievance",
-  "group": "all",
-  "status": "error",
-  "review": "needs_review",
-  "pdf_page": null,
-  "model_page": null,
-  "printed_page": null,
-  "quote": "",
-  "fields": null,
-  "problems": [
-   "model reply could not be read as JSON"
-  ]
- },
  "Mt_Hood_CC_Child_Development_and_Family_Support_OSEA_2026.pdf|health_insurance|all": {
   "clause": "health_insurance",
   "group": "all",
@@ -14059,5 +14045,59 @@
   "problems": [],
   "review": "ok",
   "second_run_status": "verified"
+ },
+ "Mt_Hood_CC_Child_Development_and_Family_Support_OSEA_2026.pdf|grievance|all": {
+  "clause": "grievance",
+  "group": "all",
+  "group_as_named": "all",
+  "status": "verified",
+  "pdf_page": 9,
+  "model_page": 9,
+  "printed_page": 9,
+  "quote": "5.2 Definitions: \nA. Grievance: a grievance means an alleged violation of a specific provision of this agreement.",
+  "fields": {
+   "definition": "contract_only",
+   "step_count": null,
+   "filing_days": null,
+   "binding_arbitration": null,
+   "arbitrator_cost": null
+  },
+  "gaps": false,
+  "spans_to": null,
+  "problems": [
+   "second run gave binding_arbitration 'yes'"
+  ],
+  "definition": "contract_only",
+  "binding_arbitration": "",
+  "review": "needs_review",
+  "second_run_status": "unverified"
+ },
+ "Mt_Hood_CC_Child_Development_and_Family_Support_OSEA_2026.pdf|grievance|all #2": {
+  "clause": "grievance",
+  "group": "all #2",
+  "group_as_named": "all",
+  "status": "verified",
+  "pdf_page": 10,
+  "model_page": 10,
+  "printed_page": 10,
+  "quote": "If the grievant is not satisfied with the Formal Step decision, the Union may submit the matter to arbitration. The Union must notify the Employer in writing of its desire to arbitrate within \nten (10) days of receipt of the Formal Step decision. ... A lawful decision of the arbitrator within their \nauthority shall be binding upon the parties. \nThe arbitrator's fees shall be borne equally by the parties.",
+  "fields": {
+   "definition": null,
+   "step_count": null,
+   "filing_days": null,
+   "binding_arbitration": "yes",
+   "arbitrator_cost": "borne equally by the parties"
+  },
+  "gaps": true,
+  "spans_to": null,
+  "problems": [
+   "quote leaves out text between parts marked '...'; check the meaning",
+   "group 'all' returned more than once in one run",
+   "group not returned by the second run"
+  ],
+  "definition": "",
+  "binding_arbitration": "yes",
+  "review": "needs_review",
+  "second_run_status": "missing"
  }
 }

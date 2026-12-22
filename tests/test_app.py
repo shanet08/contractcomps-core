@@ -32,6 +32,14 @@ def test_bad_inputs_and_pdf_paths_refused():
     assert c.get("/pdf/not_in_data.pdf", auth=AUTH).status_code == 404
 
 
+def test_pdf_not_on_this_copy_opens_the_colleges_public_copy():
+    r = c.get("/pdf/Lane_CC_Faculty_LCCEA_2025_2029.pdf", auth=AUTH, follow_redirects=False)
+    if (web.HERE / "pdfs" / "Lane_CC_Faculty_LCCEA_2025_2029.pdf").exists():
+        assert r.status_code == 200
+    else:
+        assert r.status_code == 307 and r.headers["location"].startswith("https://")
+
+
 def test_word_export():
     r = c.get("/export.docx?clause=wage_increase", auth=AUTH)
     assert r.status_code == 200 and r.content[:2] == b"PK"

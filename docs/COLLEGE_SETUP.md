@@ -84,9 +84,11 @@ The hub is a normal copy started with:
 - `CC_LIBRARY_TOKENS="Lane CC=<token>;Rogue CC=<token>"` (one token per college)
 - `CC_ADMIN_PASSWORD`
 
-Run it from a git checkout on a persistent disk, not a throwaway container. Accepted documents are written into
-the checkout (`pdfs/`, `library.csv`, `manifest.csv`, `data/library_rates.csv`), so commit the public files to
-the repository as the library's history.
+Run it from a git checkout or from the container. Accepted documents are written into the checkout (`pdfs/`,
+`library.csv`, `manifest.csv`, `data/library_rates.csv`, `data/shared_reviews.csv`) and a copy is kept in the data
+folder under `hub/`, which is put back at every start, so a container update keeps them. To give a containerised
+hub the contract PDFs, put them in the data folder's `hub/pdfs/`. Commit the public files to the repository as the
+library's history.
 
 To process a submission:
 

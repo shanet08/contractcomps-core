@@ -1199,9 +1199,15 @@ so these are left out of the rank and the median rather than shown low.</p><tabl
 def pdf(name: str):
     known = {r["file"] for r in load()}
     path = HERE / "pdfs" / name
-    if name not in known or not path.is_file():  # only files the data names, never arbitrary paths
+    if name not in known:  # only files the data names, never arbitrary paths
         raise HTTPException(404, "Not found")
-    return FileResponse(path, media_type="application/pdf")
+    if path.is_file():
+        return FileResponse(path, media_type="application/pdf")
+    # Hosted copies ship without the PDFs: send the reader to the college's public copy (the browser keeps #page=).
+    url = next((m["url"] for m in _manifest() if contract_file(m["college"], m["unit"]) + ".pdf" == name), "")
+    if not url.startswith("https://"):
+        raise HTTPException(404, "Not found")
+    return RedirectResponse(url, status_code=307)
 
 
 def word_disclaimer(doc):
@@ -2108,7 +2114,37 @@ def _reapply_library():
             pass                     # the copy keeps its built-in data; Check for updates fixes it
 
 
+def _hub_dir():
+    return instance.data_dir() / "hub"
+
+
+def _hub_keep(rel):
+    """The hub's accepted files are written into the checkout; keep a copy in the data volume so an update keeps them."""
+    if (HERE / rel).is_file():
+        (_hub_dir() / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(HERE / rel, _hub_dir() / rel)
+
+
+def _restore_hub():
+    """Put the hub's kept files back after the checkout was replaced. These files are the hub's own (the image has no
+    library register, rates, shared decisions or PDFs), except manifest rows, which are added back when missing."""
+    d = _hub_dir()
+    if not os.environ.get("CC_HUB") or not d.is_dir():
+        return
+    for p in d.rglob("*"):
+        rel = p.relative_to(d).as_posix()
+        if p.is_file() and rel != "manifest_added.csv" and lib.ALLOWED.match(rel):
+            (HERE / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(p, HERE / rel)
+    added = d / "manifest_added.csv"
+    if added.exists():
+        have = {tuple(r) for r in csv.reader(open(HERE / "manifest.csv", encoding="utf-8"))} if (HERE / "manifest.csv").exists() else set()
+        with open(HERE / "manifest.csv", "a", newline="", encoding="utf-8") as fh:
+            csv.writer(fh).writerows(r for r in csv.reader(open(added, encoding="utf-8")) if r and tuple(r) not in have)
+
+
 _reapply_library()
+_restore_hub()
 
 
 @app.get("/library", response_class=HTMLResponse)
@@ -2198,7 +2234,9 @@ async def library_reviews_intake(request: Request):
     if not isinstance(rows, list) or len(rows) > 20000:
         raise HTTPException(400, "rows must be a list of at most 20,000 decisions")
     rows = [r for r in rows if isinstance(r, dict) and contract_label(str(r.get("file") or ""))[0] == college]   # own contracts only
-    return {"kept": lib.add_shared_reviews(HERE, college, rows)}
+    kept = lib.add_shared_reviews(HERE, college, rows)
+    _hub_keep(rv.SHARED_PATH)
+    return {"kept": kept}
 
 
 @app.post("/library/intake")
@@ -2343,10 +2381,15 @@ async def library_queue_act(item_id: str, request: Request):
                         "accepted_on": time.strftime("%Y-%m-%d"),
                         "status": "accepted by Shane; extraction pending" if m["kind"] not in ("rate_sheet", "pers_rates") else "accepted by Shane"})
     if contract:     # the existing collect/extract pipeline picks it up from the manifest
-        with open(HERE / "manifest.csv", "a", newline="", encoding="utf-8") as fh:
-            csv.writer(fh).writerow([m["college"], m.get("unit") or m["kind"], m.get("public_source_url", "")])
+        row = [m["college"], m.get("unit") or m["kind"], m.get("public_source_url", "")]
+        for f in (HERE / "manifest.csv", _hub_dir() / "manifest_added.csv"):
+            f.parent.mkdir(parents=True, exist_ok=True)
+            with open(f, "a", newline="", encoding="utf-8") as fh:
+                csv.writer(fh).writerow(row)
     if rate_rows:
         lib.add_rates(HERE, m["college"], m.get("plan_year", ""), m.get("effective_date", ""), rate_rows)
+    for rel in ("pdfs/" + stored, lib.REGISTER, lib.RATES):
+        _hub_keep(rel)
     m["status"] = "accepted" + ("" if m["compare"]["match"] else " (with differences)")
     _save_meta(m)
     return queue_page(m, f"Accepted: stored as pdfs/{stored} and added to the library register. Contract extraction is a "

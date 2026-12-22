@@ -2148,7 +2148,7 @@ placeholder='default for the provider'><datalist id='models'>{models}</datalist>
 ${instance.month_spend():,.2f} (estimate from list prices)</p>
 <p>Admin password <input name='admin' type='password'> <button class='btn' name='do' value='save'>Save</button>
 <button class='btn' name='do' value='test'>Save and test (one tiny paid call)</button></p></form>
-{users_panel()}<div class='panel'><h3>Usage, last 20 calls</h3>{usage}<p><a href='/admin/usage.csv'>Download the full usage log</a></p></div>""")
+{users_panel()}{erb_panel()}<div class='panel'><h3>Usage, last 20 calls</h3>{usage}<p><a href='/admin/usage.csv'>Download the full usage log</a></p></div>""")
 
 
 def users_panel():
@@ -2165,6 +2165,41 @@ def users_panel():
               f"placeholder='10+ characters; blank to remove'> Role <select name='role'>{roles}</select></p>"
               f"<p>Admin password <input name='admin' type='password'> <button class='btn' name='do' value='save'>Add or update</button> "
               f"<button class='btn ghost' name='do' value='remove'>Remove user</button></p></form>")
+
+
+def erb_panel():
+    n = len(_erb_records())
+    return (f"<form class='panel' method='post' action='/admin/erb' enctype='multipart/form-data'><h3>ERB rulings</h3>"
+            f"<p class='note'>{n:,} ERB orders and awards loaded. To update, upload erb_text/erb.jsonl.gz from a copy that ran "
+            f"erb_index.py; it replaces the current file. Search shows short snippets and links to the state's PDF.</p>"
+            f"<p><input type='file' name='store' accept='.gz'> Admin password <input name='admin' type='password'> "
+            f"<button class='btn'>Upload</button></p></form>")
+
+
+@app.post("/admin/erb")
+async def admin_erb(request: Request):
+    """Replace the ERB text store (the hosted copy can't reach oregon.gov, so it gets the file a PC built)."""
+    from contractcomps import erb
+    _admin_on()
+    form = await request.form()
+    if not _admin_ok(form):
+        return admin_page("Wrong admin password; nothing changed.")
+    f = form.get("store")
+    data = await f.read() if f is not None and getattr(f, "filename", "") else b""
+    ERB_STORE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = ERB_STORE.with_suffix(".upload")
+    tmp.write_bytes(data)
+    try:
+        recs = erb.read_store(str(tmp))
+    except OSError:
+        recs = []
+    if not recs or not all(r.get("kind") in ("orders", "awards") and r.get("id") and isinstance(r.get("pages"), list)
+                           and str(r.get("url", "")).startswith("https://www.oregon.gov/") for r in recs):
+        tmp.unlink()
+        return admin_page("That isn't an ERB text file from erb_index.py; nothing changed.")
+    os.replace(tmp, ERB_STORE)
+    _erb_cache.clear()   # a replaced file must be read from the start
+    return admin_page(f"Loaded {len(erb.latest(recs)):,} ERB orders and awards.")
 
 
 @app.post("/admin/users")

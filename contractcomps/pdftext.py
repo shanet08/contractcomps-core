@@ -20,7 +20,23 @@ def read_pages(path):
             continue
         printed = footer_by_position(page) or printed_number(text)
         out.append({"pdf_page": i, "printed_page": printed, "text": text})
-    return fill_printed_gaps(out)
+    return fill_printed_gaps(numbers_at_top(out))
+
+
+def numbers_at_top(pages):
+    """Some contracts print the page number at the top. When most pages open with a number that keeps the same
+    distance from the PDF page, use those numbers and drop whatever was read at the bottom."""
+    tops = {}
+    for p in pages:
+        m = FOOTER.fullmatch(p["text"].strip().split("\n")[0].strip())
+        if m:
+            tops[p["pdf_page"]] = int(m.group(1))
+    offsets = [i - n for i, n in tops.items()]
+    best = max(set(offsets), key=offsets.count, default=None)
+    if offsets.count(best) > len(pages) / 2:
+        for p in pages:
+            p["printed_page"] = tops.get(p["pdf_page"])
+    return pages
 
 
 def _sha(path):
@@ -93,6 +109,10 @@ def fill_printed_gaps(pages):
     if not offsets:
         return pages
     best = max(set(offsets), key=offsets.count)
+    if len(pages) >= 8 and offsets.count(best) < 2:   # one stray number is no basis for numbering the rest
+        for p in pages:
+            p["printed_page"] = None
+        return pages
     strong = offsets.count(best) >= 0.6 * len(offsets)
     for p in pages:
         if p["printed_page"] is None and p["pdf_page"] - best >= 1:

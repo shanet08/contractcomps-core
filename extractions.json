@@ -10474,16 +10474,6 @@
   "review": "ok",
   "second_run_status": "verified"
  },
- "Blue_Mountain_CC_Classified_OSEA_150_2024_2027.pdf|step_schedule|all": {
-  "clause": "step_schedule",
-  "group": "all",
-  "status": "not_found",
-  "problems": [
-   "no candidate pages"
-  ],
-  "review": "not_found",
-  "second_run_status": "not_found"
- },
  "Blue_Mountain_CC_Classified_OSEA_150_2024_2027.pdf|one_time_payment|all": {
   "clause": "one_time_payment",
   "group": "all",
@@ -10712,16 +10702,6 @@
   ],
   "review": "ok",
   "second_run_status": "verified"
- },
- "Clatsop_CC_Classified_OSEA_154_2023_2025.pdf|step_schedule|all": {
-  "clause": "step_schedule",
-  "group": "all",
-  "status": "not_found",
-  "problems": [
-   "no candidate pages"
-  ],
-  "review": "not_found",
-  "second_run_status": "not_found"
  },
  "Clatsop_CC_Classified_OSEA_154_2023_2025.pdf|one_time_payment|all": {
   "clause": "one_time_payment",
@@ -14017,6 +13997,50 @@
   ],
   "student_evaluations": "yes",
   "grievable": "",
+  "review": "ok",
+  "second_run_status": "verified"
+ },
+ "Blue_Mountain_CC_Classified_OSEA_150_2024_2027.pdf|step_schedule|all": {
+  "clause": "step_schedule",
+  "group": "all",
+  "group_as_named": "all",
+  "status": "verified",
+  "pdf_page": 18,
+  "model_page": 18,
+  "printed_page": 18,
+  "quote": "Classified staff currently employed by the College and between steps 1 - 15 on the salary scale will advance one experience step, every July 1st. Employees who are still in their probationary period by June 30th will remain on the same experience step for the balance of that year and all of the succeeding year before advancing to the next experience step on July 1st of the following year.",
+  "fields": {
+   "effective_date": "July 1st",
+   "steps_per_year": "one experience step",
+   "approx_pct_per_step": null,
+   "top_step_rule": null,
+   "eligibility": "Classified staff currently employed by the College and between steps 1 - 15; employees still in their probationary period by June 30th stay on the same step for the rest of that year and all of the following year before advancing on July 1st of the year after."
+  },
+  "gaps": false,
+  "spans_to": null,
+  "problems": [],
+  "review": "ok",
+  "second_run_status": "verified"
+ },
+ "Clatsop_CC_Classified_OSEA_154_2023_2025.pdf|step_schedule|all": {
+  "clause": "step_schedule",
+  "group": "all",
+  "group_as_named": "all",
+  "status": "verified",
+  "pdf_page": 11,
+  "model_page": 11,
+  "printed_page": null,
+  "quote": "New bargaining unit employees hired at Step 1 or above between July 1 and\nDecember 31 will advance to the next step at the start of the next fiscal year\n(the first July I after start date). New bargaining unit employees hired at Step\n1 between January 1 through June 30 will advance to Step 2 at the start of the\nsecond fiscal year (the second July 1 after hire).",
+  "fields": {
+   "effective_date": "the start of the next fiscal year (the first July I after start date); for hires at Step 1 between January 1 through June 30, the start of the second fiscal year (the second July 1 after hire)",
+   "steps_per_year": null,
+   "approx_pct_per_step": null,
+   "top_step_rule": null,
+   "eligibility": "New bargaining unit employees hired at Step 1 or above between July 1 and December 31; new bargaining unit employees hired at Step 1 between January 1 through June 30"
+  },
+  "gaps": false,
+  "spans_to": null,
+  "problems": [],
   "review": "ok",
   "second_run_status": "verified"
  }

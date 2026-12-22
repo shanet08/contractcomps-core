@@ -406,6 +406,9 @@ def test_keyword_across_line_break():
     # order not checked: page 18 also scores on the 'retroactive' keyword (lump-sum rule)
     assert sorted(p["pdf_page"] for p in candidate_pages(pages, BY_KEY["one_time_payment"])) == [16, 18]
     assert [p["pdf_page"] for p in candidate_pages(pages, BY_KEY["retroactivity"])] == [18]
+    steps = [{"pdf_page": 1, "text": "will advance to the next\nstep at the start of the fiscal year"},
+             {"pdf_page": 2, "text": "Step 1 of the grievance is informal"}]
+    assert [p["pdf_page"] for p in candidate_pages(steps, BY_KEY["step_schedule"])] == [1]
 
 
 def test_group_scoped_rejection(tmp_path):

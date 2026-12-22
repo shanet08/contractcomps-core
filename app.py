@@ -1097,12 +1097,12 @@ def ranking(rows, kind, comps, mine, like=True):
 
 
 @app.get("/totalcomp", response_class=HTMLResponse)
-def totalcomp(kind: str = "", c: list[str] = Query(default=[]), home: str = "", like: str = "1", step: int = 0):
+def totalcomp(kind: str = "", c: list[str] = Query(default=[]), home: str = "", like: str = "1", step: str = "0"):
     rows, colleges, comps = scope(kind, c)
     if home and home != "-" and home not in colleges:
         raise HTTPException(404, "Unknown college")
     mine = "" if home == "-" else (home or HOME)
-    step = max(0, min(step, 60))
+    step = max(0, min(int(step) if step.strip().isdigit() else 0, 60))   # the form sends step= when the box is blank
     done, partial, gaps, totals, med = ranking(rows, kind, comps, mine, like != "0")
     money_ = lambda v: f"${v:,.0f}" if v is not None else "–"
     fyl = lambda y: refemp.fy_label(y) if y else "?"

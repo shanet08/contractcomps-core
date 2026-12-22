@@ -14,7 +14,11 @@ from urllib.parse import urlencode
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
+from fastapi.encoders import jsonable_encoder
+from fastapi.exception_handlers import http_exception_handler
+from fastapi.exceptions import RequestValidationError
+from starlette.exceptions import HTTPException as StarletteHTTPException
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
 from contractcomps.taxonomy import BY_KEY, PAYMENT_TYPE_NOTES
@@ -62,6 +66,32 @@ def check_password(request: Request, creds: HTTPBasicCredentials = Depends(secur
 
 
 app = FastAPI(dependencies=[Depends(check_password)])
+
+
+def _friendly(request, status, detail):
+    """Browser page loads get a readable page with a way back instead of raw JSON; scripts and token routes keep JSON."""
+    if request.method != "GET" or "text/html" not in request.headers.get("accept", ""):
+        return None
+    r = page("Something went wrong", f"<h1>Couldn't show that page</h1><p class='note'>{escape(str(detail))}</p>"
+                                      "<p><a href='javascript:history.back()'>Go back</a> or <a href='/'>start over</a>.</p>")
+    r.status_code = status
+    return r
+
+
+@app.exception_handler(RequestValidationError)
+async def _bad_input(request, exc):
+    fields = ", ".join(str(e["loc"][-1]) for e in exc.errors())
+    return _friendly(request, 422, f"One of the boxes on the form didn't make sense ({fields}).") or \
+        JSONResponse({"detail": jsonable_encoder(exc.errors())}, status_code=422)
+
+
+@app.exception_handler(StarletteHTTPException)
+async def _http_error(request, exc):
+    if exc.status_code != 401:
+        r = _friendly(request, exc.status_code, exc.detail)
+        if r:
+            return r
+    return await http_exception_handler(request, exc)
 
 
 def contract_label(file):

@@ -24,6 +24,7 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from contractcomps.taxonomy import BY_KEY, PAYMENT_TYPE_NOTES
 from contractcomps import instance, refemp, users
 from contractcomps import reviews as rv
+from contractcomps.verify import numbers as verify_numbers
 
 HERE = Path(__file__).parent
 
@@ -38,10 +39,18 @@ CLAUSES = [x for xs in SECTIONS.values() for x in xs]
 HOME = os.environ.get("CC_HOME", "")
 REVIEWS = HERE / "reviews.csv"   # people's accept/reject decisions (run_extract.py reads the same file)
 if os.environ.get("CC_DATA"):   # hosted copy: the checkout is replaced on every update, so decisions live in the data volume
-    REVIEWS = instance.data_dir() / "reviews.csv"
-    if not REVIEWS.exists() and (HERE / "reviews.csv").exists():
-        # shortcut: seeded once from the image; later image baselines don't merge in. Upgrade if baselines change often.
-        shutil.copy(HERE / "reviews.csv", REVIEWS)
+    REVIEWS = instance.data_dir() / "reviews.csv"   # the shipped reviews.csv is read as central decisions instead
+
+
+def central_paths():
+    """Central decisions: the latest library release's file, then the reviews.csv shipped with the code (unless
+    that is this copy's own file, as on a copy without CC_DATA)."""
+    shipped = HERE / "reviews.csv"
+    return (HERE / rv.CENTRAL_PATH,) + ((shipped,) if shipped != REVIEWS else ())
+
+
+def local_fixes_path():
+    return REVIEWS.parent / "corrections_local.csv"   # this copy's own corrections, beside its own decisions
 # Claude-reviewed records show only when CC_SHOW_CLAUDE=1 (after a person's spot-check of Claude's calls passes).
 SHOWN = ("ok", "accepted", "sourced") + (("claude_accepted",) if os.environ.get("CC_SHOW_CLAUDE") == "1" else ())
 
@@ -136,7 +145,13 @@ def load(path=HERE / "extractions.csv", fixes_path=data_path("corrections.csv"),
         rows += [dict(r, final="sourced", source_url=r["source_url"] if r.get("source_url", "").startswith("https://") else "")
                  for r in csv.DictReader(open(extra_path, encoding="utf-8-sig"))]
     fixes = corrections(fixes_path)
-    people = rv.load(REVIEWS, None, HERE / rv.SHARED_PATH)
+    mine = {}
+    if local_fixes_path().exists():
+        for c in csv.DictReader(open(local_fixes_path(), encoding="utf-8-sig")):
+            mine.setdefault((c["file"], c["clause"], c["group"]), []).append(c)
+    cpaths = central_paths()
+    people = rv.load(REVIEWS, None, HERE / rv.SHARED_PATH, cpaths)
+    central = rv.load(None, None, None, cpaths)
     for r in rows:
         r["college"], r["unit"] = contract_label(r["file"])
         r["unit_type"] = unit_type(r["file"])
@@ -146,7 +161,18 @@ def load(path=HERE / "extractions.csv", fixes_path=data_path("corrections.csv"),
             r["fields"][f] = v
             r["reviewer_note"] = "; ".join(x for x in (r.get("reviewer_note", ""), f"{f.replace('_', ' ')} corrected from {old} to {v}: {note}") if x)
         if r["final"] != "sourced":   # a person's decision made since the last report rebuild applies now
-            d = rv.decision_for(f"{r['file']}|{r['clause']}|{r['group']}", r, people)
+            key = f"{r['file']}|{r['clause']}|{r['group']}"
+            d = rv.decision_for(key, r, people)
+            if d and d.get("source") == "local":
+                for c in mine.get((r["file"], r["clause"], r["group"]), []):   # this copy's corrections, on this quote only
+                    if c.get("quote_fp") == rv.fingerprint(r["quote"]):
+                        r["fields"][c["field"]] = c["value"]
+                cd = rv.decision_for(key, r, central)
+                if cd:
+                    now = f"{cd['decision']}ed {cd.get('date', '')}".strip()
+                    r["central_now"] = now
+                    if d.get("central_seen") and d["central_seen"] != now:
+                        r["central_changed"] = True
             if d:
                 r.update(final="accepted" if d["decision"] == "accept" else "rejected", reviewer=d.get("reviewer", ""),
                          review_date=d.get("date", ""), reviewer_note=d.get("note") or r.get("reviewer_note", ""),
@@ -190,12 +216,15 @@ def status_text(r):
         return "Claude-reviewed: Claude read the quote and judged the values right; not yet checked by a person" + (
             f" ({r['reviewer_note']})" if r["reviewer_note"] else "")
     note = f" ({r['reviewer_note']})" if r["reviewer_note"] else ""
+    if r.get("decision_source") == "central":
+        return "Centrally reviewed" + (f" on {r['review_date']}" if r.get("review_date") else "") + note
     who = (r.get("reviewer") or "").strip() or "a person (name not recorded)"
     return f"Accepted by {who}" + (f" on {r['review_date']}" if r.get("review_date") else "") + note
 
 
 CHECKS = {"machine-checked": "two model runs agree and the quote is on the cited page; not a person's check",
           "accepted by a person": "a reviewer read the quote and accepted the values",
+          "centrally reviewed": "a central reviewer read the quote and accepted the values for every college",
           "Claude-reviewed": "Claude read the quote and judged the values right; not yet checked by a person",
           "Claude page check": "added by Claude from the contract page; not machine-checked",
           "published source": "from a published schedule or rate sheet, not a contract quote",
@@ -206,6 +235,8 @@ def check_label(r):
     """The short form of status_text, for ranks and counts (a key of CHECKS)."""
     if r.get("final") == "sourced":
         return "published source" if r.get("source_url") or not r.get("pdf_page") else "Claude page check"
+    if r.get("final") == "accepted" and r.get("decision_source") == "central":
+        return "centrally reviewed"
     return {"ok": "machine-checked", "accepted": "accepted by a person", "claude_accepted": "Claude-reviewed"}.get(
         r.get("final"), "check not recorded")
 
@@ -481,7 +512,7 @@ ol.steps{margin:6px 0;padding-left:22px}ol.steps li{margin:3px 0;font-size:14px}
 .conf{display:inline-flex;align-items:flex-end;gap:2px;vertical-align:-2px}.conf i{display:block;width:4px;background:#d3dce8;border-radius:1px}
 .conf i.on{background:#1557d6}.band{display:inline-block;padding:0 6px;border-radius:8px;font-size:11px;font-weight:600}
 .band.on{background:#e9eef5;color:#435468}.band.below{background:#ffeedd;color:#963f00}.band.above{background:#dcf5ea;color:#08654a}
-.panel.aside{opacity:.55}form.rv,details.rv{display:inline-block;margin:6px 8px 0 0;font-size:13px}form.rv .btn{padding:3px 10px}
+.panel.aside{opacity:.55}form.rv,details.rv{display:inline-block;margin:6px 8px 0 0;font-size:13px}form.rv .btn{padding:3px 10px}details.rv form input:not([type=hidden]),details.rv form select{width:100%;box-sizing:border-box;margin:2px 0}
 footer{padding:16px 28px;font-size:12px;color:#56667a;max-width:1360px}"""
 
 
@@ -659,7 +690,7 @@ def like_toggle(base, like):
             f"<a href='{base}{'0' if on else '1'}'>Turn {'off' if on else 'on'}</a></p>")
 
 
-STRONG = ("machine-checked", "accepted by a person", "published source")
+STRONG = ("machine-checked", "accepted by a person", "centrally reviewed", "published source")
 CONF_LABEL = {1: "low", 2: "fair", 3: "good", 4: "high"}
 
 
@@ -912,6 +943,11 @@ def own_contract(file):
     return bool(HOME) and contract_label(file)[0] == HOME
 
 
+OVERRIDE_HELP = ("A central reviewer checked this record for every college. You can reject it or correct one value for this "
+                 "copy only: your change stays here, is not sent anywhere, and is kept when the library updates. A corrected "
+                 "value must appear in the quoted contract text. You can go back to the central version at any time.")
+
+
 def share_box():
     return (f'<label class="note" title="{escape(SHARE_HELP)}"><input type="checkbox" name="share" value="yes"> '
             f'{SHARE_LABEL}</label>')
@@ -924,16 +960,31 @@ def review_buttons(r, request, back):
         return ""
     ids = "".join(f'<input type="hidden" name="{k}" value="{escape(r[k])}">' for k in ("file", "clause", "group"))
     ids += f'<input type="hidden" name="back" value="/?{escape(back)}">'
+    fp = f'<input type="hidden" name="quote_fp" value="{escape(r.get("quote_fp", ""))}">'
     if r.get("decision_source") == "local":
         shared = r.get("share") == "yes"
+        out = ""
+        if r.get("central_now"):
+            out += (f"<div class='note'>Changed on this copy only. The central version is {escape(r['central_now'])}.</div>"
+                    + ("<div class='note' style='color:#a11'>The central version has changed since this copy changed it. "
+                       "Compare the two, then keep yours or go back to the central version.</div>" if r.get("central_changed") else "")
+                    + f'<form method="post" action="/review/undo" class="rv">{ids}{fp}'
+                      f'<button class="btn ghost">Go back to the central version</button></form>')
         if not own_contract(r["file"]):
-            return "<span class='note'>Private: another college's contract, so this decision stays in this copy.</span>"
-        return (f'<form method="post" action="/review/share" class="rv">{ids}'
-                f'<input type="hidden" name="quote_fp" value="{escape(r["quote_fp"])}">'
-                f'<input type="hidden" name="share" value="{"" if shared else "yes"}"><span class="note">'
-                + ("Shared: public text only, may go to the library. " if shared else "Private: stays in this copy. ")
-                + f'</span><button class="btn ghost" title="{escape(SHARE_HELP)}">'
-                + ("Keep private" if shared else "Mark OK to share") + "</button></form>")
+            return out + "<span class='note'>Private: another college's contract, so this decision stays in this copy.</span>"
+        return out + (f'<form method="post" action="/review/share" class="rv">{ids}{fp}'
+                      f'<input type="hidden" name="share" value="{"" if shared else "yes"}"><span class="note">'
+                      + ("Shared: public text only, may go to the library. " if shared else "Private: stays in this copy. ")
+                      + f'</span><button class="btn ghost" title="{escape(SHARE_HELP)}">'
+                      + ("Keep private" if shared else "Mark OK to share") + "</button></form>")
+    if r.get("decision_source") == "central":
+        opts = "".join(f"<option value='{k}'>{escape(nice(k))}</option>" for k in field_keys(r["clause"]))
+        return (f'<details class="rv"><summary>Change on this copy</summary><p class="note">{escape(OVERRIDE_HELP)}</p>'
+                f'<form method="post" action="/review">{ids}<input type="hidden" name="decision" value="reject">'
+                f'<input name="note" required placeholder="Why (required)" size="28"> <button class="btn ghost">Reject here</button></form>'
+                f'<form method="post" action="/review">{ids}<input type="hidden" name="decision" value="correct">'
+                f'<select name="field" aria-label="Field">{opts}</select> <input name="value" required placeholder="Correct value" size="12"> '
+                f'<input name="note" required placeholder="Why (required)" size="20"> <button class="btn ghost">Correct here</button></form></details>')
     if r["final"] not in ("ok", "claude_accepted"):
         return ""
     share = share_box() if own_contract(r["file"]) else ""
@@ -954,12 +1005,33 @@ async def review(request: Request):
     form = await request.form()
     decision = str(form.get("decision") or "")
     note = str(form.get("note") or "").strip()[:500]
-    if decision not in rv.DECISIONS or (decision == "reject" and not note):
-        raise HTTPException(400, "Choose confirm, or reject with a reason")
+    if decision not in rv.DECISIONS + ("correct",) or (decision in ("reject", "correct") and not note):
+        raise HTTPException(400, "Choose confirm, or reject or correct with a reason")
     key = tuple(str(form.get(k) or "") for k in ("file", "clause", "group"))
-    r = next((x for x in load() if (x["file"], x["clause"], x["group"]) == key and x["final"] in ("ok", "claude_accepted")), None)
-    if not r:
-        raise HTTPException(404, "No undecided record with that contract, clause and group")
+    r = next((x for x in load() if (x["file"], x["clause"], x["group"]) == key and (
+        x.get("decision_source") == "central" or (x["final"] in ("ok", "claude_accepted") and not x.get("decision_source")))), None)
+    if not r or (decision == "correct" and r.get("decision_source") != "central"):
+        raise HTTPException(404, "No undecided or centrally reviewed record with that contract, clause and group")
+    central_seen = f"{'accepted' if r['final'] == 'accepted' else 'rejected'} {r.get('review_date', '')}".strip() \
+        if r.get("decision_source") == "central" else ""
+    if decision == "correct":
+        field, value = str(form.get("field") or ""), str(form.get("value") or "").strip()[:200]
+        missing = verify_numbers(value) - verify_numbers(r["quote"])
+        if field not in field_keys(r["clause"]) or not value or missing or (
+                not verify_numbers(value) and value.lower() not in r["quote"].lower()):
+            raise HTTPException(400, "The corrected value must appear in the quoted contract text"
+                                + (f" ({', '.join(sorted(missing))} is not in it)" if missing else ""))
+        lp = local_fixes_path()
+        new = not lp.exists()
+        with open(lp, "a", newline="", encoding="utf-8-sig" if new else "utf-8") as fh:
+            w = csv.DictWriter(fh, fieldnames=["file", "clause", "group", "field", "value", "note", "quote_fp", "reviewer", "date"])
+            if new:
+                w.writeheader()
+            import datetime as _dt
+            w.writerow({"file": r["file"], "clause": r["clause"], "group": r["group"], "field": field, "value": value, "note": note,
+                        "quote_fp": rv.fingerprint(r["quote"]), "reviewer": request.state.user, "date": _dt.date.today().isoformat()})
+        note = f"{nice(field)} corrected from {show(r['fields'].get(field))} to {value} on this copy: {note}"
+        decision = "accept"
     import datetime
     rv.ensure_group_column(REVIEWS)
     new = not REVIEWS.exists()
@@ -970,7 +1042,24 @@ async def review(request: Request):
         w.writerow({"file": r["file"], "clause": r["clause"], "decision": decision, "quote_fp": rv.fingerprint(r["quote"]),
                     "pdf_page": r["pdf_page"], "reviewer": request.state.user, "date": datetime.date.today().isoformat(),
                     "note": note, "quote": r["quote"], "group": r["group"],
-                    "share": "yes" if form.get("share") == "yes" and own_contract(r["file"]) else ""})
+                    "share": "yes" if form.get("share") == "yes" and own_contract(r["file"]) else "",
+                    "central_seen": central_seen})
+    return RedirectResponse(_safe_back(str(form.get("back") or "/")), status_code=303)
+
+
+@app.post("/review/undo")
+async def review_undo(request: Request):
+    """Drop this copy's decision and corrections on one record, so the central version applies again."""
+    if request.state.role != "reviewer":
+        raise HTTPException(403, "Only a signed-in reviewer can change review decisions")
+    form = await request.form()
+    f, cl, g, fp = (str(form.get(k) or "") for k in ("file", "clause", "group", "quote_fp"))
+    if not rv.remove(REVIEWS, f, cl, g, fp):
+        raise HTTPException(404, "No decision in this copy with that contract, clause, group and quote")
+    lp = local_fixes_path()
+    if lp.exists():
+        cols, rows = rv._read(lp)
+        rv._write(lp, cols, [c for c in rows if (c["file"], c["clause"], c["group"], c.get("quote_fp")) != (f, cl, g, fp)])
     return RedirectResponse(_safe_back(str(form.get("back") or "/")), status_code=303)
 
 
@@ -1066,7 +1155,7 @@ def home(request: Request, clause: str = Query(""), payment_type: str = "", kind
                 cells = (f'<td><span class="tag">{escape(nice(r["payment_type"] or "other"))}</span>'
                          f'<div class="note">{escape(r["payment_type_note"])}</div></td>') + cells
             label = check_label(r)
-            cls = {"accepted by a person": "acc", "Claude-reviewed": "cl", "Claude page check": "cl", "published source": "src"}.get(label, "")
+            cls = {"accepted by a person": "acc", "centrally reviewed": "acc", "Claude-reviewed": "cl", "Claude page check": "cl", "published source": "src"}.get(label, "")
             body_rows.append(
                 f'<tr{" class=home" if r["college"] == mine else ""}><td class="c">{escape(r["college"])}</td><td class="wide">{escape(r["unit"])}'
                 f'<div class="note">{escape(r["group"])}</div></td>{cells}'
@@ -2527,6 +2616,7 @@ async def library_publish(request: Request):
     form = await request.form()
     if not _admin_ok(form):
         return library_page("Wrong admin password; nothing published.")
+    lib.write_central(HERE, [REVIEWS, HERE / "reviews.csv"])   # this hub's decisions travel as the central set
     data, v = lib.build_release(HERE)
     (instance.data_dir() / "release.zip").write_bytes(data)
     (instance.data_dir() / "release.json").write_text(json.dumps({"date": v["date"], "files": len(v["files"])}))

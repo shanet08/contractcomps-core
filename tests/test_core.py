@@ -123,6 +123,18 @@ def test_constant_footer_is_discarded():
     assert all(p["printed_page"] is None and p["printed_page_unreliable"] for p in out)
 
 
+def test_page_numbers_at_the_top():
+    from contractcomps.pdftext import fill_printed_gaps, numbers_at_top
+    # PDF page 5 is printed page 1; the only number at a page bottom is a stray 5 on PDF page 17
+    pages = [{"pdf_page": i, "printed_page": 5 if i == 17 else None, "text": f"{i - 4 if i > 4 else 'iv'}\nArticle"}
+             for i in range(1, 35)]
+    out = fill_printed_gaps(numbers_at_top([dict(p) for p in pages]))
+    assert [out[i - 1]["printed_page"] for i in (4, 5, 17, 34)] == [None, 1, 13, 30]
+    # with no numbers at the top, that one stray number must not number the whole contract
+    out = fill_printed_gaps(numbers_at_top([dict(p, text="Article") for p in pages]))
+    assert all(p["printed_page"] is None for p in out)
+
+
 def test_toc_without_dot_leaders_detected():
     from contractcomps.verify import looks_like_toc
     toc = "\n".join(f"ARTICLE {i} - TOPIC NAME" for i in range(1, 15))

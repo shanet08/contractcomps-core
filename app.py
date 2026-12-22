@@ -2920,7 +2920,7 @@ def contracts_seen():
 from contractcomps import search as fts
 
 
-ERB_STORE = HERE / "erb_text" / "erb.jsonl.gz"
+ERB_STORE = (instance.data_dir() if os.environ.get("CC_DATA") else HERE) / "erb_text" / "erb.jsonl.gz"   # hosted: copied to the data volume
 _erb_cache = {}
 
 

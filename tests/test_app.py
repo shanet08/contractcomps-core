@@ -357,7 +357,7 @@ def test_word_files_say_not_legal_advice():
 def test_overview_splits_topics_into_their_own_screens():
     html = c.get("/", auth=AUTH).text
     assert "Overview" in html and 'class="side"' in html and "/?clause=holidays" in html
-    assert "<table" not in html   # no record table on the start screen
+    assert "<blockquote" not in html   # no contract records on the start screen
     recs = c.get("/?clause=holidays&view=records", auth=AUTH).text
     summ = c.get("/?clause=holidays", auth=AUTH).text
     assert "Open PDF at this page" in recs and "Open PDF at this page" not in summ
@@ -380,3 +380,26 @@ def test_browser_errors_get_a_readable_page_scripts_keep_json():
     assert c.get("/?clause=nope", auth=AUTH).json()["detail"] == "Unknown clause"
     r = c.get("/", headers=html)
     assert r.status_code == 401 and r.headers["www-authenticate"] == "Basic"
+
+
+def test_overview_shows_where_the_home_college_stands():
+    html = c.get("/?home=Lane+CC", auth=AUTH).text
+    assert "Where Lane CC stands on raises" in html and "#page=68" in html
+    assert "Where" not in c.get("/?home=-", auth=AUTH).text.split("<main>")[1].split("</main>")[0]
+    shown = web.comparison(web.load(), "wage_increase")[0]
+    lines = web.standing(shown, "Lane CC", True)
+    assert lines and all(r["college"] == "Lane CC" and n in nums for _, _, r, n, nums in lines)
+    assert [x[:2] for x in lines if x[1] == "Faculty"][0] == ("2028-29", "Faculty")   # newest first
+    # a picked set of comparators without the home college still ranks it
+    assert "Where Lane CC stands on raises" in c.get("/?home=Lane+CC&c=Chemeketa+CC&c=Portland+CC", auth=AUTH).text
+
+
+def test_wage_records_show_years_and_keep_the_contract_wording():
+    html = c.get("/?clause=wage_increase&view=records&home=Lane+CC", auth=AUTH).text
+    body = html.split("<tbody>")[1]
+    assert body.startswith("<tr class=home>")
+    assert "CPI 2–4%" in body and "CPI-U increase with floor of 2% and ceiling of 4%" in body
+    assert "Not set out by year: 4.5% (year 1), 3.5% (year 2), 3.5% (year 3)" in body
+    assert "<b>Conditions</b>" in body and "printed page" in body
+    assert web.pts(3.175) == "3.175" and web.pts(3) == "3.00" and web.pts(-0.25, "+") == "-0.25"
+    assert "CPI, see details" in web.year_cell("CPI increase, minimum 3% and maximum 4.5%, plus an additional 2%")

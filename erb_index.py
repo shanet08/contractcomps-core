@@ -85,7 +85,8 @@ def ocr():
     """OCR'd text is appended as a newer record for the same document; the app and search keep the latest."""
     from rapidocr_onnxruntime import RapidOCR
     engine = RapidOCR()
-    todo = [r for r in erb.latest(erb.read_store(STORE)).values() if r.get("scan_suspected") and not r.get("ocr")]
+    todo = [r for r in erb.latest(erb.read_store(STORE)).values() if (r.get("scan_suspected") or r.get("ocr"))
+            and r.get("ocr") != erb.OCR_VERSION]
     limit = int(arg("--limit", 0)) or None
     done, still, failed = 0, [], []
     for r in todo[:limit]:
@@ -97,7 +98,7 @@ def ocr():
         except Exception as e:
             failed.append(f"{r['kind']} {r['id']} {r['url']}: {type(e).__name__}: {e}")
             continue
-        erb.append_store(STORE, dict(r, pages=pages, ocr=True, scan_suspected=needs_ocr(pages)))
+        erb.append_store(STORE, dict(r, pages=pages, ocr=erb.OCR_VERSION, scan_suspected=needs_ocr(pages)))
         done += 1
         if needs_ocr(pages):
             still.append(f"{r['kind']} {r['id']} {r['url']}")

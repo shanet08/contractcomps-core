@@ -121,6 +121,9 @@ def pdf_pages(data):
     return read_pages(io.BytesIO(data))
 
 
+OCR_VERSION = 2   # bump when OCR settings change, so `erb_index.py ocr` redoes earlier OCR'd records
+
+
 def ocr_pages(data, scale=3, engine=None):
     """Scanned PDF bytes -> page text by local OCR (pip install pypdfium2 rapidocr_onnxruntime; free, no model calls).
     printed_page is left None: OCR'd footers are not trusted for citations."""
@@ -130,7 +133,8 @@ def ocr_pages(data, scale=3, engine=None):
         engine = RapidOCR()
     out = []
     for i, page in enumerate(pypdfium2.PdfDocument(data), 1):
-        result, _ = engine(numpy.asarray(page.render(scale=scale).to_pil().convert("RGB")))
+        # use_cls=False: the upside-down-line check flipped some upright lines and dropped them (seen on ERB scans)
+        result, _ = engine(numpy.asarray(page.render(scale=scale).to_pil().convert("RGB")), use_cls=False)
         out.append({"pdf_page": i, "printed_page": None, "text": "\n".join(r[1] for r in result or [])})
     return out
 

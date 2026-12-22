@@ -300,7 +300,7 @@ def test_dated_health_record_and_schedule_points():
 
 
 def test_totalcomp_page_with_like_toggle_and_step():
-    for q in ("", "?like=0", "?step=5"):
+    for q in ("", "?like=0", "?step=5", "?kind=classified&home=Lane+CC&like=1&step="):
         assert c.get(f"/totalcomp{q}", auth=AUTH).status_code == 200
 
 

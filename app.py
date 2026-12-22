@@ -414,64 +414,75 @@ def fy(y):
 
 # ---------- pages ----------
 
-CSS = """.cards{display:flex;flex-wrap:wrap;gap:12px;margin:8px 0 12px}.card{background:#fff;border:1px solid #e6e8ec;border-radius:12px;padding:10px 14px;min-width:170px}
-.card .big{font-size:26px;font-weight:600;color:#191919}.legend .lg{margin-right:14px;font-size:13px}
+CSS = """.cards{display:flex;flex-wrap:wrap;gap:12px;margin:8px 0 12px}.card{background:#fff;border:1px solid #e1e7ef;border-radius:8px;padding:10px 14px;min-width:170px}
+.card .big{font-size:26px;font-weight:600;color:#0d2138}.legend .lg{margin-right:14px;font-size:13px}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .tip{display:inline-block;position:relative;width:15px;height:15px;line-height:15px;margin-left:4px;border-radius:50%;
-background:#e3e8ef;color:#1f3a5f;font-size:11px;font-weight:700;text-align:center;cursor:help;vertical-align:1px}
+background:#e4edff;color:#1557d6;font-size:11px;font-weight:700;text-align:center;cursor:help;vertical-align:1px}
 .tip:hover::after,.tip:focus::after{content:attr(data-tip);position:absolute;left:0;top:20px;z-index:5;width:260px;padding:8px 10px;
-background:#1c2430;color:#fff;font-weight:400;font-size:12px;line-height:1.4;text-align:left;border-radius:6px;white-space:normal}
+background:#0d2138;color:#fff;font-weight:400;font-size:12px;line-height:1.4;text-align:left;border-radius:6px;white-space:normal}
 table.raises{width:auto}table.raises td,table.raises th{padding:3px 6px}
-body{font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;margin:0;color:#1c2430;background:#f5f6f8}
-.side{position:fixed;top:0;bottom:0;left:0;width:210px;background:#fff;border-right:1px solid #e6e8ec;padding:18px 12px;overflow-y:auto}
-.side .brand{display:block;font-weight:700;font-size:17px;color:#1c2430;text-decoration:none;padding:0 10px}
-.side .sub{display:block;font-size:11px;color:#8a93a0;padding:0 10px 10px}
-.side p{margin:16px 10px 4px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#8a93a0}
-.side nav a{display:block;margin:1px 0;padding:7px 10px;border-radius:8px;background:none;color:#3a4350;font-size:14px}
-.side nav a:hover{background:#f1f3f6}.side nav a.on{background:#eaf2fe;color:#1659c7;font-weight:600}
-.wrap{margin-left:235px}main{padding:24px 28px;max-width:1280px}
-h2.title{font-size:24px;margin:0 0 2px}.sub2{color:#6b7480;font-size:13px;margin:0 0 16px}
-.scope{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:#fff;border:1px solid #e6e8ec;border-radius:12px;padding:8px 12px;margin:0 0 16px}
-.scope form{margin:0}.bar select,.scope select{font:inherit;padding:4px 6px;border:1px solid #d5dbe3;border-radius:8px;background:#fff}
-.seg{display:inline-flex;background:#f1f3f6;border-radius:9px;padding:2px}.seg a{padding:4px 12px;border-radius:7px;color:#3a4350;text-decoration:none;font-size:14px}
-.seg a.on{background:#fff;color:#1c2430;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
-.pop{position:relative}.pop>summary{list-style:none;padding:4px 10px;border:1px solid #d5dbe3;border-radius:8px;color:#1c2430}
-.pop[open]>div{position:absolute;z-index:10;top:36px;left:0;width:min(640px,80vw);background:#fff;border:1px solid #e6e8ec;border-radius:12px;padding:12px 14px;box-shadow:0 8px 24px rgba(0,0,0,.12)}
-.tabs{display:flex;gap:4px;border-bottom:1px solid #e6e8ec;margin:0 0 16px}nav.tabs a{padding:8px 14px;margin:0 0 -1px;background:none;border-radius:0;color:#6b7480;text-decoration:none;border-bottom:2px solid transparent}
-nav.tabs a.on{background:none;color:#1c2430;font-weight:600;border-color:#1659c7}.count{background:#f1f3f6;border-radius:10px;padding:0 7px;font-size:12px;margin-left:4px}
-.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin:0 0 22px}
-.tile{display:block;background:#fff;border:1px solid #e6e8ec;border-radius:12px;padding:14px 16px;color:#1c2430;text-decoration:none}
-a.tile:hover{border-color:#b9cdf0;box-shadow:0 2px 8px rgba(22,89,199,.08)}.tile .lbl{font-size:13px;color:#6b7480}
-.tile .big{font-size:28px;font-weight:650;margin:2px 0}.tile .name{font-weight:600;font-size:15px}
-h3.sec{font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#8a93a0;margin:8px 0 8px}
+body{font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;margin:0;color:#0d2138;background:#fff;font-variant-numeric:tabular-nums}
+.side{position:fixed;top:0;bottom:0;left:0;width:210px;background:#f0f5ff;border-right:1px solid #e1e7ef;padding:18px 12px;overflow-y:auto}
+.side .brand{display:block;font-weight:600;font-size:15px;color:#1557d6;text-decoration:none;padding:0 10px}
+.side .sub{display:block;font-size:12px;color:#56667a;padding:0 10px 10px}
+.side p{margin:16px 10px 4px;font-size:13px;color:#56667a}
+.side nav a{display:block;margin:1px 0;padding:5px 10px;border-radius:6px;background:none;color:#435468;font-size:14px}
+.side nav a:hover{background:#e1ebff}.side nav a.on{background:#d6e4ff;color:#1557d6;font-weight:600}
+.wrap{margin-left:235px}main{padding:24px 28px;max-width:1360px}
+h2.title{font-size:20px;font-weight:600;margin:0 0 2px}.sub2{color:#56667a;font-size:13px;margin:0 0 16px}
+.scope{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 16px}
+.scope form{margin:0}.bar select,.scope select{font:inherit;padding:4px 6px;border:1px solid #d3dce8;border-radius:8px;background:#fff}
+.seg{display:inline-flex;border:1px solid #d3dce8;border-radius:6px;overflow:hidden}.seg a{padding:4px 12px;color:#435468;text-decoration:none;font-size:14px}
+.seg a.on{background:#dbe7ff;color:#1557d6;font-weight:600}
+.pop{position:relative}.pop>summary{list-style:none;padding:4px 10px;border:1px solid #d3dce8;border-radius:8px;color:#0d2138}
+.pop[open]>div{position:absolute;z-index:10;top:36px;left:0;width:min(640px,80vw);background:#fff;border:1px solid #e1e7ef;border-radius:8px;padding:12px 14px;box-shadow:0 8px 24px rgba(0,0,0,.12)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid #e1e7ef;margin:0 0 16px}nav.tabs a{padding:8px 14px;margin:0 0 -1px;background:none;border-radius:0;color:#56667a;text-decoration:none;border-bottom:2px solid transparent}
+nav.tabs a.on{background:none;color:#1557d6;font-weight:600;border-color:#1557d6}.count{background:#edf2fa;border-radius:10px;padding:0 7px;font-size:12px;margin-left:4px}
+h3.sec{font-size:15px;font-weight:600;margin:24px 0 10px}h3.sec small{font-size:13px;font-weight:400;color:#56667a;margin-left:8px}
+.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:1px;background:#e1e7ef;border:1px solid #e1e7ef;border-radius:8px;overflow:hidden}
+.strip>*{background:#fff;padding:12px 16px;color:#0d2138;text-decoration:none}.strip a:hover{background:#f5f8ff}
+.strip .mine{background:#f0f5ff}.strip .mine .big{color:#1557d6}.strip .lbl{font-size:13px;color:#435468}.strip .big{font-size:24px;font-weight:500;letter-spacing:-.02em}
+a{color:#1557d6}a.btn{color:#fff}.tw td.c a{text-decoration:none}.tw td.c a:hover{text-decoration:underline}
+.tw{border:1px solid #e1e7ef;border-radius:8px;overflow-x:auto;margin:0 0 8px}.tw table{border-collapse:separate;border-spacing:0}
+.tw tbody tr:last-child td{border-bottom:0}.tw tbody tr:hover td{background:#f5f8ff}.tw td,.tw th{padding:7px 12px}.tw th{white-space:nowrap}
+table.one td{white-space:nowrap}table.yrs td,table.yrs th{padding:7px 8px}table.yrs td.wide{min-width:140px}table.yrs details[open]{width:300px}
+.muted{color:#435468}.pill{display:inline-block;padding:1px 8px;border-radius:6px;font-size:13px;font-weight:500;white-space:nowrap;background:#e9eef5;color:#435468}
+.pill.below{background:#ffeedd;color:#963f00}.pill.above,.pill.acc{background:#dcf5ea;color:#08654a}.pill.src,.pill.s0{background:#e1ebff;color:#1557d6}
+.pill.cl{background:#eee8fb;color:#5a3d8a}.pill.s1{background:#d9f3ef;color:#08655f}.pill.s2{background:#fde6f1;color:#9a2a68}
+.cov{display:flex;align-items:center;gap:12px}.cov span{min-width:56px;text-align:right}.cov i{flex:1;min-width:80px;height:3px;border-radius:2px;background:#e1e7ef}
+.cov b{display:block;height:3px;border-radius:2px;background:#5b8def}.cov .s1{background:#2fa99f}.cov .s2{background:#d9689f}
+.rng{position:relative;height:14px;margin:3px 0;min-width:150px}.rng i{position:absolute;display:block}.rng .axis{left:0;right:0;top:6px;height:1px;background:#e1e7ef}
+.rng .span{top:5px;height:3px;border-radius:2px;background:#a9c4f7}.rng .med{top:1px;width:2px;height:11px;margin-left:-1px;background:#435468}
+.rng .dot{top:3px;width:7px;height:7px;margin-left:-4px;border-radius:50%;background:#1557d6;box-shadow:0 0 0 2px #fff}
 .head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
-@media (max-width:800px){.side{position:static;width:auto;border-right:0}.wrap{margin-left:0}}
-nav a{display:inline-block;padding:6px 12px;margin:0 6px 8px 0;border-radius:6px;background:#e3e8ef;color:#1f3a5f;text-decoration:none}
-nav a.on{background:#1f3a5f;color:#fff}table{border-collapse:collapse;width:100%;background:#fff}
-th,td{border-bottom:1px solid #e1e4e8;padding:8px;text-align:left;vertical-align:top}
-th{background:#f7f8fa;color:#5a6472;font-size:12px;font-weight:600;position:sticky;top:0}td.c{font-weight:600}
-details summary{cursor:pointer;color:#1f3a5f}blockquote{margin:6px 0;padding:6px 10px;border-left:3px solid #9bb0c9;background:#f3f6fa;font-size:13px;white-space:pre-wrap}
-.note{font-size:12px;color:#5a6472}.tag{display:inline-block;background:#fff4d6;border-radius:4px;padding:1px 6px;font-size:12px}
-.ok{color:#17663a}.acc{color:#8a5a00}.cl{color:#5a3d8a}.src{color:#0b5c73}.bar{margin:10px 0;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
-.btn{background:#1659c7;color:#fff;padding:6px 12px;border-radius:8px;text-decoration:none}.btn.ghost{background:#fff;color:#1659c7;border:1px solid #c9d8f2}
-.panel{background:#fff;border:1px solid #e6e8ec;border-radius:12px;padding:12px 16px;margin:0 0 14px}
+@media (max-width:800px){.side{position:static;width:auto;border-right:0}.side nav{columns:2}.wrap{margin-left:0}main{padding:16px}}
+nav a{display:inline-block;padding:6px 12px;margin:0 6px 8px 0;border-radius:6px;background:#e4edff;color:#1557d6;text-decoration:none}
+nav a.on{background:#1557d6;color:#fff}table{border-collapse:collapse;width:100%;background:#fff}
+th,td{border-bottom:1px solid #e1e7ef;padding:8px;text-align:left;vertical-align:top}
+th{background:#f5f8ff;color:#56667a;font-size:12px;font-weight:600;position:sticky;top:0}td.c{font-weight:600}
+details summary{cursor:pointer;color:#1557d6}blockquote{margin:6px 0;padding:6px 10px;border-left:3px solid #a9c4f7;background:#f5f8ff;font-size:13px;white-space:pre-wrap}
+.note{font-size:12px;color:#56667a}.tag{display:inline-block;background:#ffeedd;color:#963f00;border-radius:6px;padding:1px 8px;font-size:12px}
+.ok{color:#08654a}.acc{color:#963f00}.cl{color:#5a3d8a}.src{color:#1557d6}.bar{margin:10px 0;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.btn{background:#1557d6;color:#fff;padding:6px 12px;border-radius:6px;text-decoration:none}.btn.ghost{background:#fff;color:#0d2138;border:1px solid #d3dce8}
+.panel{background:#fff;border:1px solid #e1e7ef;border-radius:8px;padding:12px 16px;margin:0 0 14px}
 .panel h2{font-size:16px;margin:6px 0}.panel h3{font-size:14px;margin:12px 0 4px}table.sum{width:auto}table.sum td,table.sum th{padding:4px 12px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:4px;margin:8px 0}.cb{font-size:14px}
 button.btn{border:0;font:inherit;cursor:pointer}nav.toggle a{border-radius:16px}
-tr.home td{background:#fff4d6;font-weight:600}tr.cls th{background:#eef2f6;text-align:left}.rl{margin:6px 0}
+tr.home td,.tw tr.home:hover td{background:#eef4ff}tr.cls th{background:#f0f5ff;text-align:left}.rl{margin:6px 0}
 ins{background:#fff3a0;text-decoration:none}del{color:#a11}
-td.num,th.num{text-align:right}td.ref{background:#f3f6fa}.up{color:#a11;font-size:12px}.down{color:#17663a;font-size:12px}
-tr.bottom td{border-top:2px solid #1f3a5f}.gap{display:inline-block;padding:3px 10px;border-radius:4px;color:#fff;font-size:14px;font-weight:600}
+td.num,th.num{text-align:right}td.ref{background:#f5f8ff}.up{color:#a11;font-size:12px}.down{color:#08654a;font-size:12px}
+tr.bottom td{border-top:2px solid #1557d6}.gap{display:inline-block;padding:3px 10px;border-radius:4px;color:#fff;font-size:14px;font-weight:600}
 .gap.up{background:#c0392b}.gap.down{background:#1e8449}
-.env{margin-top:8px;font-size:12px;color:#17663a}.env.over{color:#a11}.meter{height:6px;background:#e1e4e8;border-radius:3px;margin-top:4px;overflow:hidden}
+.env{margin-top:8px;font-size:12px;color:#08654a}.env.over{color:#a11}.meter{height:6px;background:#e1e7ef;border-radius:3px;margin-top:4px;overflow:hidden}
 .meter i{display:block;height:100%;background:#1e8449}.env.over .meter i{background:#c0392b}
 .ccard{min-width:300px}.trio{display:flex;gap:18px;margin:4px 0}.trio b{font-size:20px}
 ol.steps{margin:6px 0;padding-left:22px}ol.steps li{margin:3px 0;font-size:14px}
-.conf{display:inline-flex;align-items:flex-end;gap:2px;vertical-align:-2px}.conf i{display:block;width:4px;background:#d5dbe3;border-radius:1px}
-.conf i.on{background:#257de0}.band{display:inline-block;padding:0 6px;border-radius:8px;font-size:11px;font-weight:600}
-.band.on{background:#d9f2e3;color:#17663a}.band.below{background:#fde2e1;color:#a11}.band.above{background:#dcecfb;color:#0b4f8a}
+.conf{display:inline-flex;align-items:flex-end;gap:2px;vertical-align:-2px}.conf i{display:block;width:4px;background:#d3dce8;border-radius:1px}
+.conf i.on{background:#1557d6}.band{display:inline-block;padding:0 6px;border-radius:8px;font-size:11px;font-weight:600}
+.band.on{background:#e9eef5;color:#435468}.band.below{background:#ffeedd;color:#963f00}.band.above{background:#dcf5ea;color:#08654a}
 .panel.aside{opacity:.55}form.rv,details.rv{display:inline-block;margin:6px 8px 0 0;font-size:13px}form.rv .btn{padding:3px 10px}
-footer{padding:16px 28px;font-size:12px;color:#8a93a0;max-width:1280px}"""
+footer{padding:16px 28px;font-size:12px;color:#56667a;max-width:1360px}"""
 
 
 NAV = (("Prepare", (("Employee census", "/census"), ("Proposal analyzer", "/analyze"), ("Scenarios", "/scenarios"))),
@@ -700,16 +711,16 @@ def range_bar(nums, marks=()):
     q1, med, q3 = statistics.quantiles(nums, n=4, method="inclusive") if len(nums) > 1 else (lo, lo, lo)
     W, L, R = 320, 10, 10
     x = lambda v: L + (W - L - R) * ((v - lo) / (hi - lo) if hi > lo else 0.5)
-    lab = lambda v, anchor, y=14: f"<text x='{x(v):.1f}' y='{y}' font-size='10' fill='#5a6472' text-anchor='{anchor}'>{v:,.4g}</text>"
-    dots = "".join(f"<circle cx='{x(m):.1f}' cy='30' r='6' fill='#f47230' stroke='#fff' stroke-width='2'><title>Marked: {m:g}</title></circle>"
+    lab = lambda v, anchor, y=14: f"<text x='{x(v):.1f}' y='{y}' font-size='10' fill='#56667a' text-anchor='{anchor}'>{v:,.4g}</text>"
+    dots = "".join(f"<circle cx='{x(m):.1f}' cy='30' r='6' fill='#1557d6' stroke='#fff' stroke-width='2'><title>Marked: {m:g}</title></circle>"
                    for m in marks)
     return (f"<svg viewBox='0 0 {W} 52' role='img' aria-label='Range {lo:g} to {hi:g}, median {med:g}' style='width:100%;max-width:{W}px'>"
-            f"<line x1='{x(lo):.1f}' x2='{x(hi):.1f}' y1='30' y2='30' stroke='#9bb0c9'/>"
-            f"<line x1='{x(lo):.1f}' x2='{x(lo):.1f}' y1='24' y2='36' stroke='#9bb0c9'/><line x1='{x(hi):.1f}' x2='{x(hi):.1f}' y1='24' y2='36' stroke='#9bb0c9'/>"
-            f"<rect x='{x(q1):.1f}' y='22' width='{max(x(q3) - x(q1), 1):.1f}' height='16' fill='#c9d6ea' stroke='#6f8fb8'/>"
-            f"<line x1='{x(med):.1f}' x2='{x(med):.1f}' y1='20' y2='40' stroke='#1f3a5f' stroke-width='2'/>"
-            f"{lab(med, 'middle')}<text x='{x(lo):.1f}' y='50' font-size='10' fill='#5a6472'>{lo:,.4g}</text>"
-            f"<text x='{x(hi):.1f}' y='50' font-size='10' fill='#5a6472' text-anchor='end'>{hi:,.4g}</text>{dots}</svg>")
+            f"<line x1='{x(lo):.1f}' x2='{x(hi):.1f}' y1='30' y2='30' stroke='#a9c4f7'/>"
+            f"<line x1='{x(lo):.1f}' x2='{x(lo):.1f}' y1='24' y2='36' stroke='#a9c4f7'/><line x1='{x(hi):.1f}' x2='{x(hi):.1f}' y1='24' y2='36' stroke='#a9c4f7'/>"
+            f"<rect x='{x(q1):.1f}' y='22' width='{max(x(q3) - x(q1), 1):.1f}' height='16' fill='#dbe7ff' stroke='#5b8def'/>"
+            f"<line x1='{x(med):.1f}' x2='{x(med):.1f}' y1='20' y2='40' stroke='#435468' stroke-width='2'/>"
+            f"{lab(med, 'middle')}<text x='{x(lo):.1f}' y='50' font-size='10' fill='#56667a'>{lo:,.4g}</text>"
+            f"<text x='{x(hi):.1f}' y='50' font-size='10' fill='#56667a' text-anchor='end'>{hi:,.4g}</text>{dots}</svg>")
 
 
 def comparator_card(label, nums, mine, rank, who="Home"):
@@ -722,19 +733,26 @@ def comparator_card(label, nums, mine, rank, who="Home"):
             f"</div></div>{range_bar(nums, [n for _, n in mine])}</div>")
 
 
-def topic_html(shown, clause, home=None, like=True):
-    """Median, range, the home college's rank and gap, and a full ranked list for each countable figure.
-    like=True ranks each peer class (faculty, academic professionals, classified; full- or part-time) on its own."""
-    home = HOME if home is None else home
-    out, lists, series, cards = [], [], [], []
+def class_series(shown, clause, like=True):
+    """[(figure, peer class, [(record, number)])]; one pooled entry per figure, with no class, when like=False."""
+    out = []
     for label, vals in metrics(shown, clause):
         if not like:
-            series.append((label, vals))
+            out.append((label, "", vals))
             continue
         by = {}
         for r, n in vals:
             by.setdefault(peer_class(r.get("file", ""), r.get("group", "")), []).append((r, n))
-        series += [(f"{label} · {cls}", v) for cls, v in sorted(by.items()) if len(v) >= 2]
+        out += [(label, cls, v) for cls, v in sorted(by.items()) if len(v) >= 2]
+    return out
+
+
+def topic_html(shown, clause, home=None, like=True):
+    """Median, range, the home college's rank and gap, and a full ranked list for each countable figure.
+    like=True ranks each peer class (faculty, academic professionals, classified; full- or part-time) on its own."""
+    home = HOME if home is None else home
+    out, lists, cards = [], [], []
+    series = [(f"{label} · {cls}" if cls else label, v) for label, cls, v in class_series(shown, clause, like)]
     for label, vals in series:
         nums = sorted((n for _, n in vals), reverse=True)
         med = statistics.median(nums)
@@ -766,7 +784,7 @@ def topic_html(shown, clause, home=None, like=True):
             "Rank: highest = 1; ties share a rank. Each unit or group is ranked separately"
             + (", and only against its own peer class (like-for-like)." if like else "; all classes pooled.") + f"</p><p class='note'>{key}</p>"
             + (f"<div class='cards'>{''.join(cards)}</div><p class='note'>Bar: lowest, 25th percentile, median, 75th percentile and highest "
-               f"of the comparators; the orange dot is {who}. On target = within {TOL}% of the median.</p>" if cards else "") +
+               f"of the comparators; the blue dot is {who}. On target = within {TOL}% of the median.</p>" if cards else "") +
             "<table class='sum'><thead><tr><th>Figure</th><th>Median</th><th>Range</th><th>Records and how checked</th><th>Confidence</th>"
             f"<th>{who}: rank and gap</th></tr></thead><tbody>{''.join(out)}</tbody></table>"
             f"<p class='note'>{CONF_KEY}</p>{''.join(lists)}</details>")
@@ -790,32 +808,90 @@ def scope_bar(qs, keep, kind, colleges, comps, mine, base="/"):
             f'<a href="{base}?{qs(c=[])}">Clear (all colleges)</a></form></div></details></div>')
 
 
-def overview(rows, colleges, kind, comps, mine, qs, keep):
-    """The start screen: a few headline numbers, then one tile per topic. Details live on each topic's own screen."""
+def source_link(r):
+    return escape(r["source_url"]) if r.get("source_url") else f'/pdf/{escape(r["file"])}#page={escape(r["pdf_page"])}'
+
+
+def standing(shown, mine, like):
+    """The home college's raises, newest year first within each peer class: [(year, class, record, value, all values)]."""
+    out = [(label.removeprefix("Raise % "), cls or "All units", r, n, [x for _, x in vals])
+           for label, cls, vals in class_series(shown, "wage_increase", like) for r, n in vals if r["college"] == mine]
+    return sorted(sorted(out, key=lambda x: x[0], reverse=True), key=lambda x: x[1])
+
+
+def pts(v, sign=""):
+    """Two decimals, or three when the third matters (3.175)."""
+    return format(v, f"{sign}.3f").removesuffix("0")
+
+
+def standing_html(lines, mine):
+    top = max(max(nums) for *_, nums in lines)
+    at = lambda v: f"{max(v, 0) / top * 100 if top else 0:.1f}%"
+    body = ""
+    for year, cls, r, n, nums in lines:
+        med, lo, hi = statistics.median(nums), min(nums), max(nums)
+        b = band(n, med)
+        body += (f"<tr><td class='c'>{escape(cls)}</td><td class='muted'>{year}</td><td class='num'>{pts(n)}%</td><td class='num'>{pts(med)}%</td>"
+                 f"<td><div class='rng' role='img' aria-label='{lo:g}% to {hi:g}%, median {med:g}%, {escape(mine)} {n:g}%'><i class='axis'></i>"
+                 f"<i class='span' style='left:{at(lo)};width:{at(hi - max(lo, 0))}'></i><i class='med' style='left:{at(med)}'></i>"
+                 f"<i class='dot' style='left:{at(n)}'></i></div></td>"
+                 f"<td class='num'><span class='pill {b.split()[0]}'>{pts(n - med, '+')} {b}</span></td>"
+                 f"<td class='num'>{1 + sum(x > n for x in nums)} of {len(nums)}</td>"
+                 f"<td><a href='{source_link(r)}' target='_blank' title='{escape(source_text(r))}'>"
+                 f"{'Published source' if r.get('source_url') else 'p. ' + escape(str(r['pdf_page']))}</a></td></tr>")
+    return (f"<div class='tw'><table class='one'><thead><tr><th>Unit</th><th>Year</th><th class='num'>{escape(mine)}</th><th class='num'>Median</th>"
+            f"<th>Range, 0% to {top:g}%</th><th class='num'>Gap, points</th><th class='num'>Rank</th><th>Source</th></tr></thead>"
+            f"<tbody>{body}</tbody></table></div><p class='note'>Dot: {escape(mine)}. Line: median. Bar: lowest to highest. "
+            f"On target = within {TOL}% of the median. Rank: highest = 1. Page numbers are PDF pages.</p>")
+
+
+def overview(rows, colleges, kind, comps, mine, qs, keep, like=True):
+    """The start screen: headline numbers, where the home college stands on raises, then every topic in one table."""
     from contractcomps.refemp import TARGET_FY
     a = averages(rows, kind, comps)
     yrs = [y for y in a["wages"] if y <= TARGET_FY]
-    tiles = []
+    # the home college is always ranked, even when it isn't one of the picked comparators
+    ranked = comparison(rows, "wage_increase", "", kind, comps if not comps or mine in comps else comps + (mine,))[0]
+    lines = standing(ranked, mine, like) if mine else []
+    cells = []
     if yrs:
         w = a["wages"][max(yrs)]
-        tiles.append(f'<a class="tile" href="/?{qs(clause="wage_increase")}"><div class="lbl">Average raise, {fy(max(yrs))}</div>'
+        cells.append(f'<a href="/?{qs(clause="wage_increase")}"><div class="lbl">Average raise, {fy(max(yrs))}</div>'
                      f'<div class="big">{w["avg"]:.2f}%</div><div class="note">{w["min"]:g}% to {w["max"]:g}% · {w["n"]} records</div></a>')
-    tiles.append(f'<div class="tile"><div class="lbl">Contracts compared</div><div class="big">{a["contracts"]}</div>'
+        cells += [f'<div class="mine"><div class="lbl">{escape(mine)} {escape(cls[0].lower() + cls[1:])}, {year}</div><div class="big">{pts(n)}%</div>'
+                  f'<div class="note">Median {pts(statistics.median(nums))}% · rank {1 + sum(x > n for x in nums)} of {len(nums)}</div></div>'
+                  for year, cls, _, n, nums in lines if year == fy(max(yrs))]
+    cells.append(f'<div><div class="lbl">Contracts compared</div><div class="big">{a["contracts"]}</div>'
                  f'<div class="note">{escape(KINDS[kind])} · {escape(", ".join(comps)) if comps else "all colleges"}</div></div>')
-    tiles.append(f'<a class="tile" href="/totalcomp?{urlencode({"kind": kind, "c": comps, "home": mine}, doseq=True)}">'
-                 f'<div class="lbl">Total compensation</div><div class="name">{escape(mine) if mine else "Pick a home college"}</div>'
-                 f'<div class="note">Rank, median and gap for a typical employee →</div></a>')
+    cells.append(f'<a href="/totalcomp?{urlencode({"kind": kind, "c": comps, "home": mine}, doseq=True)}">'
+                 f'<div class="lbl">Total compensation</div><div class="big">Compare</div>'
+                 f'<div class="note">Rank and gap for a typical employee →</div></a>')
+    where = (f'<h3 class="sec">Where {escape(mine)} stands on raises<small>{"Ranked against the same type of unit" if like else "All units ranked together"}'
+             f'</small></h3>{standing_html(lines, mine)}' if lines else
+             "" if mine else '<p class="note">Pick a home college above to see where it stands on raises.</p>')
     topics = ""
-    for sec, xs in SECTIONS.items():
-        cards = []
+    for i, (sec, xs) in enumerate(SECTIONS.items()):
         for x in xs:
             shown, missing = comparison(rows, x, "", kind, comps)
-            cards.append(f'<a class="tile" href="/?{qs(clause=x)}"><div class="name">{escape(BY_KEY[x].label)}</div>'
-                         f'<div class="note">{len(shown)} records · {len({r["college"] for r in shown})} colleges'
-                         + (f" · {len(missing)} contract{'s' if len(missing) > 1 else ''} not found" if missing else "") + "</div></a>")
-        topics += f'<h3 class="sec">{escape(sec)}</h3><div class="tiles">{"".join(cards)}</div>'
+            n, got = a["contracts"], a["contracts"] - len(missing)
+            topics += (f'<tr><td class="c"><a href="/?{qs(clause=x)}">{escape(BY_KEY[x].label)}</a></td><td><span class="pill s{i}">{escape(sec)}</span></td>'
+                       f'<td class="num">{len(shown)}</td><td class="num">{len({r["college"] for r in shown})}</td>'
+                       f'<td><div class="cov"><span>{got} of {n}</span><i aria-hidden="true"><b class="s{i}" style="width:{got / n * 100 if n else 0:.0f}%"></b></i></div></td></tr>')
     return (f'<h2 class="title">Overview</h2><p class="sub2">Pick a topic to compare it across colleges.</p>'
-            f'{scope_bar(qs, keep, kind, colleges, comps, mine)}<div class="tiles">{"".join(tiles)}</div>{topics}')
+            f'{scope_bar(qs, keep, kind, colleges, comps, mine)}<div class="strip">{"".join(cells)}</div>{where}'
+            f'<h3 class="sec">Topics</h3><div class="tw"><table class="one"><thead><tr><th>Topic</th><th>Group</th><th class="num">Records</th>'
+            f'<th class="num">Colleges</th><th>Contracts with a record</th></tr></thead><tbody>{topics}</tbody></table></div>')
+
+
+def year_cell(text):
+    """Short form of a raise that isn't a plain percentage; the full wording is in the record's details."""
+    short = re.sub(r"\s+(for|in each of) FY.*$|\s*\([^)]*\d{4}[^)]*\)", "", text).strip()
+    if re.search(r"cpi|inflation", text, re.I):
+        nums = re.findall(r"(\d+(?:\.\d+)?)\s*%", short)
+        short = f"CPI {float(nums[0]):g}–{float(nums[1]):g}%" if len(nums) == 2 and not re.search("plus|additional", short, re.I) else "CPI, see details"
+    elif len(short) > 18:
+        short = "See details"
+    return f"<span class='muted' title='{escape(text)}'>{escape(short)}</span>"
 
 
 SHARE_LABEL = "Public text only, OK to share"
@@ -931,7 +1007,7 @@ def home(request: Request, clause: str = Query(""), payment_type: str = "", kind
              ("view", view)] + [("c", x) for x in comps]
     keep = lambda own: "".join(f'<input type="hidden" name="{k}" value="{escape(v)}">' for k, v in state if k != own)   # a form resets only its own field
     if not clause:
-        return page("Overview", alert_banner() + overview(rows, colleges, kind, comps, mine, qs, keep))
+        return page("Overview", alert_banner() + overview(rows, colleges, kind, comps, mine, qs, keep, like != "0"))
 
     shown, missing = comparison(rows, clause, payment_type, kind, comps)
     keys = field_keys(clause)
@@ -951,7 +1027,7 @@ def home(request: Request, clause: str = Query(""), payment_type: str = "", kind
                    + (f'<span class="count">{n}</span>' if (n := {"records": len(shown), "missing": len(missing)}.get(k)) is not None else "")
                    + "</a>" for k, v in VIEWS.items())
     sec = next(s_ for s_, xs in SECTIONS.items() if clause in xs)
-    top = (f'<div class="head"><div><p class="sub2" style="margin:0">{escape(sec)}</p>'
+    top = (f'<div class="head"><div><span class="pill s{list(SECTIONS).index(sec)}">{escape(sec)}</span>'
            f'<h2 class="title">{escape(BY_KEY[clause].label)}</h2></div><div class="bar">{actions}</div></div>'
            f'<div class="bar">{picker}</div>{scope_bar(qs, keep, kind, colleges, comps, mine)}<nav class="tabs">{tabs}</nav>')
 
@@ -964,28 +1040,46 @@ def home(request: Request, clause: str = Query(""), payment_type: str = "", kind
                 + (topic_html(ranked, clause, mine, like != "0")
                    or f"<p class='note'>No single-number figures to rank for this topic. See <a href='/?{qs(view='records')}'>Records</a>.</p>"))
     elif view == "records":
-        head = "".join(f"<th>{nice(k)}</th>" for k in keys)
+        shown = sorted(shown, key=lambda r: r["college"] != mine)   # home college first, highlighted
+        wages = clause == "wage_increase"   # one column per year; the contract's own wording is in each record's details
+        by_year = [wage_years(r["fields"]) for r in shown] if wages else []
+        years = sorted({y for out, left in by_year for y in [*out, *(y for ys, _ in left for y in ys)]})
+        head = "".join(f"<th class='num'>{fy(y)}</th>" for y in years) if wages else "".join(f"<th>{nice(k)}</th>" for k in keys)
         if clause == "one_time_payment":
             head = "<th>Payment type</th>" + head
         body_rows = []
-        for r in shown:
-            cells = "".join(f"<td>{escape(show(r['fields'].get(k)))}</td>" for k in keys)
+        for i, r in enumerate(shown):
+            more, cite = "", source_text(r)
+            if wages:
+                out, left = by_year[i]
+                cells = "".join("<td class='num'>" + (f"{pts(out[y])}%" if y in out else
+                                "<br>".join(year_cell(s) for ys, s in left if y in ys) or "–") + "</td>" for y in years)
+                if years and not out and not any(ys for ys, _ in left):   # nothing ties to a year: the wording runs across the year columns
+                    loose = "; ".join(s for _, s in left) or show(r["fields"].get("amount_type"))
+                    cells = f"<td class='muted' colspan='{len(years)}'>Not set out by year: {escape(loose)}</td>"
+                cite = "Source" if r.get("source_url") else f"PDF p. {r['pdf_page']}"
+                more = f"<div class='note'>{escape(source_text(r))}</div>"
+                more += "".join(f"<div class='note'><b>{nice(k)}</b>: {escape(show(r['fields'].get(k)))}</div>" for k in keys)
+            else:
+                cells = "".join(f"<td>{escape(show(r['fields'].get(k)))}</td>" for k in keys)
             if clause == "one_time_payment":
                 cells = (f'<td><span class="tag">{escape(nice(r["payment_type"] or "other"))}</span>'
                          f'<div class="note">{escape(r["payment_type_note"])}</div></td>') + cells
-            cls = {"ok": "ok", "claude_accepted": "cl", "sourced": "src"}.get(r["final"], "acc")
-            pdf = (escape(r["source_url"]) if r.get("source_url")
-                   else f'/pdf/{escape(r["file"])}#page={escape(r["pdf_page"])}')
+            label = check_label(r)
+            cls = {"accepted by a person": "acc", "Claude-reviewed": "cl", "Claude page check": "cl", "published source": "src"}.get(label, "")
             body_rows.append(
-                f'<tr><td class="c">{escape(r["college"])}</td><td>{escape(r["unit"])}'
+                f'<tr{" class=home" if r["college"] == mine else ""}><td class="c">{escape(r["college"])}</td><td class="wide">{escape(r["unit"])}'
                 f'<div class="note">{escape(r["group"])}</div></td>{cells}'
-                f'<td><details><summary>{escape(source_text(r))}</summary><blockquote>{escape(r["quote"])}</blockquote>'
-                f'<a href="{pdf}" target="_blank">{"Open source" if r.get("source_url") else "Open PDF at this page"}</a></details>'
-                f'<div class="note {cls}">{escape(status_text(r))}</div>{review_buttons(r, request, qs())}</td></tr>')
+                f'<td><details><summary>{escape(cite)}</summary>{more}<blockquote>{escape(r["quote"])}</blockquote>'
+                f'<a href="{source_link(r)}" target="_blank">{"Open source" if r.get("source_url") else "Open PDF at this page"}</a>'
+                f'<div class="note">{escape(status_text(r))}</div></details>'
+                f'<span class="pill {cls}" title="{escape(status_text(r))}">{label[0].upper() + label[1:]}</span>{review_buttons(r, request, qs())}</td></tr>')
         body = ((f"<details class='note'><summary>Sharing your review decisions: what goes where</summary><p>{escape(SHARE_HELP)}</p>"
                  "</details>" if request.state.role == "reviewer" else "")
-                + f"<table><thead><tr><th>College</th><th>Unit / group</th>{head}<th>Source</th></tr></thead>"
-                f"<tbody>{''.join(body_rows)}</tbody></table>")
+                + f"<div class='tw'><table{' class=yrs' if wages else ''}><thead><tr><th>College</th><th>Unit / group</th>{head}<th>Source and check</th></tr></thead>"
+                f"<tbody>{''.join(body_rows)}</tbody></table></div>"
+                + ("<p class='note'>CPI means the raise follows inflation, between the two limits where the contract sets them. A dash means the record "
+                   "gives no figure for that year. Open a source for the contract's own wording, dates and conditions.</p>" if wages else ""))
     else:
         gaps = "".join(f"<li>{escape(' · '.join(contract_label(f)))}</li>" for f in missing)
         body = ("<p class='note'>Not found in the contract, rejected on review, or not yet checked. Nothing is guessed.</p>"

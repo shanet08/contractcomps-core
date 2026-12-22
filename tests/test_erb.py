@@ -1,6 +1,7 @@
 """ERB library: table parsing, text-only store, search hookup. Made-up rows shaped like the ERB's public tables."""
 import gzip, os
 os.environ["CC_PASSWORD"] = "pw"
+import pytest
 from fastapi.testclient import TestClient
 import app as web
 from contractcomps import erb
@@ -62,3 +63,25 @@ def test_search_page_lists_erb_hits_linked_to_the_state_copy(tmp_path, monkeypat
     html = TestClient(web.app).get("/search", params={"q": '"permissive subject"'}, auth=("u", "pw")).text
     assert "ERB order" in html and "AA-001-26 Board Order" in html
     assert "https://www.oregon.gov/erb/Documents/AA-001-26.pdf#page=3" in html
+
+
+def test_ocr_reads_a_scanned_order_and_the_redo_replaces_the_old_record(tmp_path):
+    pytest.importorskip("pypdfium2")
+    pytest.importorskip("rapidocr_onnxruntime")
+    import io
+    from PIL import Image, ImageDraw, ImageFont
+    img = Image.new("RGB", (1700, 2200), "white")
+    ImageDraw.Draw(img).text((150, 300), "Class size is a permissive subject", fill="black",
+                             font=ImageFont.load_default(size=60))
+    buf = io.BytesIO()
+    img.save(buf, "PDF", resolution=200)
+    pages = erb.ocr_pages(buf.getvalue(), scale=1)
+    assert pages[0]["pdf_page"] == 1 and "permissive subject" in pages[0]["text"].lower()
+
+    path = str(tmp_path / "erb.jsonl.gz")
+    row = erb.order_row(erb.parse_rows(ROWS)[0])
+    old = dict(erb.record("orders", row, [{"pdf_page": 1, "printed_page": None, "text": ""}]), scan_suspected=True)
+    erb.append_store(path, old)
+    erb.append_store(path, dict(old, pages=pages, ocr=True, scan_suspected=False))
+    (rec,) = erb.latest(erb.read_store(path)).values()
+    assert rec["ocr"] and "permissive" in rec["pages"][0]["text"].lower()

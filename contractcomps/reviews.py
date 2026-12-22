@@ -13,10 +13,14 @@ import os
 
 from .verify import loose
 
-FIELDS = ["file", "clause", "decision", "quote_fp", "pdf_page", "reviewer", "date", "note", "quote", "group", "share"]
+FIELDS = ["file", "clause", "decision", "quote_fp", "pdf_page", "reviewer", "date", "note", "quote", "group", "share",
+          "central_seen"]
+# central_seen: on a decision that overrides a central one, the central decision and date it replaced, so a later
+# change to the central version can be flagged instead of silently replacing the override.
 # share = "yes": the reviewer marked it "public text only, OK to share", so it may go to the shared library.
 # Anything else stays in this copy. What a shared decision carries (never the reviewer's name):
 SHARED_FIELDS = ["college", "file", "clause", "decision", "quote_fp", "pdf_page", "date", "note", "quote", "group"]
+CENTRAL_PATH = "data/central_reviews.csv"   # the library's own review decisions, published with each release
 SHARED_PATH = "data/shared_reviews.csv"   # other colleges' shared decisions, arrives with a library release
 DECISIONS = ("accept", "reject")
 
@@ -47,7 +51,7 @@ def ensure_group_column(path="reviews.csv"):
     if not os.path.exists(path):
         return False
     cols, rows = _read(path)
-    add = [c for c in ("group", "share") if c not in cols]
+    add = [c for c in ("group", "share", "central_seen") if c not in cols]
     if not add:
         return False
     _write(path, cols + add, [dict(r, **{c: "" for c in add}) for r in rows])
@@ -68,6 +72,17 @@ def set_share(path, file, clause, group, quote_fp, share):
     return n
 
 
+def remove(path, file, clause, group, quote_fp):
+    """Delete this copy's decisions on one record (going back to the central version). Returns how many."""
+    if not os.path.exists(path):
+        return 0
+    cols, rows = _read(path)
+    keep = [r for r in rows if (r["file"], r["clause"], r.get("group") or "", r["quote_fp"]) != (file, clause, group, quote_fp)]
+    if len(keep) != len(rows):
+        _write(path, cols, keep)
+    return len(rows) - len(keep)
+
+
 def shareable(path="reviews.csv"):
     """A person's decisions marked "public text only, OK to share", cut down to SHARED_FIELDS (no names)."""
     if not os.path.exists(path):
@@ -84,11 +99,12 @@ def fingerprint(quote):
 CLAUDE_PATH = "reviews_claude.csv"   # Claude's calls, kept apart from people's reviews.csv
 
 
-def load(path="reviews.csv", claude_path=CLAUDE_PATH, shared_path=None):
-    """People's decisions in this copy first, then decisions other colleges shared through the library, then
-    Claude's, so a person's call on the same quote wins. Each row gets source: local, shared or claude."""
+def load(path="reviews.csv", claude_path=CLAUDE_PATH, shared_path=None, central_paths=()):
+    """People's decisions in this copy first, then the library's central decisions, then decisions other colleges
+    shared through the library, then Claude's, so a person's call on the same quote wins.
+    Each row gets source: local, central, shared or claude. Central rows carry no reviewer name."""
     out = {}
-    for p in (path, shared_path, claude_path):
+    for p in (path, *central_paths, shared_path, claude_path):
         if not p or not os.path.exists(p):
             continue
         with open(p, newline="", encoding="utf-8-sig") as fh:
@@ -96,8 +112,11 @@ def load(path="reviews.csv", claude_path=CLAUDE_PATH, shared_path=None):
                 d = (row.get("decision") or "").strip().lower()
                 if d not in DECISIONS:
                     continue
-                row["source"] = "claude" if p == claude_path else "shared" if p == shared_path else "local"
-                if p == claude_path:
+                row["source"] = ("claude" if p == claude_path else "shared" if p == shared_path
+                                 else "central" if p in central_paths else "local")
+                if row["source"] == "central":
+                    row["reviewer"] = "Centrally reviewed"
+                elif p == claude_path:
                     row["reviewer"] = "Claude"
                 elif p == shared_path:
                     row["reviewer"] = f"a reviewer at {row.get('college') or 'another college'} (shared library)"

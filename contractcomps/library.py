@@ -189,3 +189,25 @@ def add_shared_reviews(root, college, rows):
         w.writeheader()
         w.writerows([r for r in old if r["college"] != college] + keep)
     return len(keep)
+
+
+def write_central(root, paths):
+    """The hub's people's decisions (its own copy first, then the shipped baseline) as data/central_reviews.csv,
+    so the next release carries them. Names and sharing marks are dropped. Returns how many rows."""
+    from .reviews import CENTRAL_PATH, DECISIONS, FIELDS
+    seen, out = set(), []
+    for path in paths:
+        if not Path(path).exists():
+            continue
+        for r in csv.DictReader(open(path, encoding="utf-8-sig")):
+            k = (r["file"], r["clause"], r.get("group") or "", r.get("quote_fp"))
+            if (r.get("decision") or "").strip().lower() in DECISIONS and (r.get("reviewer") or "").lower() != "claude" and k not in seen:
+                seen.add(k)
+                out.append({**{f: r.get(f) or "" for f in FIELDS}, "reviewer": "", "share": "", "central_seen": ""})
+    p = Path(root) / CENTRAL_PATH
+    p.parent.mkdir(parents=True, exist_ok=True)
+    with open(p, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, FIELDS)
+        w.writeheader()
+        w.writerows(out)
+    return len(out)

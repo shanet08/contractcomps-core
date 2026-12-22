@@ -166,6 +166,7 @@ def test_only_decisions_marked_ok_to_share_reach_other_colleges(hub, monkeypatch
     c.post("/library/share_reviews", data={"admin": "adm"}, auth=AUTH)   # the forged send replaced Lane's set; send the real one again
 
     # another college pulls the release and sees the decision, credited to Lane CC, not to a person's name
+    monkeypatch.setattr(web, "REVIEWS", tmp_path / "hub_reviews.csv")   # the hub's own decisions (none) are the central set
     c.post("/library/publish", data={"admin": "adm"}, auth=AUTH)
     rel = c.get("/library/release.zip", headers={"x-library-token": "tok2"}).content
     college = hub.parent / "college"
@@ -182,3 +183,65 @@ def test_only_decisions_marked_ok_to_share_reach_other_colleges(hub, monkeypatch
     rv.set_share(revs, rec["file"], rec["clause"], rec["group"], rv.fingerprint(rec["quote"]), False)
     assert "Sent 0 decisions" in c.post("/library/share_reviews", data={"admin": "adm"}, auth=AUTH).text
     assert "Lane CC" not in (hub / rv.SHARED_PATH).read_text()
+
+
+def test_central_decisions_travel_neutral_and_each_copy_can_override(hub, monkeypatch, tmp_path):
+    from contractcomps import reviews as rv
+    import csv as _csv
+    shutil.copy(__import__("pathlib").Path(web.__file__).parent / "extractions.csv", hub / "extractions.csv")
+    rows = web.load(hub / "extractions.csv")
+    from contractcomps.verify import numbers
+    rec, fld = next((r, k) for r in rows if r["final"] == "ok" for k in web.field_keys(r["clause"])
+                    if isinstance(r["fields"].get(k), (int, float, str)) and numbers(str(r["fields"][k]))
+                    and numbers(str(r["fields"][k])) <= numbers(r["quote"]))
+    hub_revs = tmp_path / "hub_reviews.csv"
+    monkeypatch.setattr(web, "REVIEWS", hub_revs)
+    with open(hub_revs, "w", newline="", encoding="utf-8-sig") as fh:
+        w = _csv.DictWriter(fh, rv.FIELDS)
+        w.writeheader()
+        w.writerow({"file": rec["file"], "clause": rec["clause"], "decision": "accept", "quote_fp": rv.fingerprint(rec["quote"]),
+                    "pdf_page": rec["pdf_page"], "reviewer": "Shane", "date": "2026-12-20", "quote": rec["quote"], "group": rec["group"]})
+    c.post("/library/publish", data={"admin": "adm"}, auth=AUTH)
+    rel = c.get("/library/release.zip", headers={"x-library-token": "tok2"}).content
+    assert b"Shane" not in __import__("zipfile").ZipFile(io.BytesIO(rel)).read(rv.CENTRAL_PATH)
+
+    # a college copy: central decision shows neutral, with no name
+    college = hub.parent / "college"
+    college.mkdir()
+    lib.apply_release(college, rel)
+    shutil.copy(hub / "extractions.csv", college / "extractions.csv")
+    monkeypatch.setattr(web, "HERE", college)
+    monkeypatch.setattr(web, "REVIEWS", tmp_path / "college_data" / "reviews.csv")
+    (tmp_path / "college_data").mkdir()
+    users = __import__("contractcomps.users", fromlist=["x"])
+    monkeypatch.setenv("CC_DATA", str(tmp_path / "college_data"))
+    users.set_user("Pat Lee", "long-password-1", "reviewer")
+    auth = ("Pat Lee", "long-password-1")
+    find = lambda: next(r for r in web.load(college / "extractions.csv")
+                        if (r["file"], r["clause"], r["group"]) == (rec["file"], rec["clause"], rec["group"]))
+    got = find()
+    assert got["final"] == "accepted" and web.status_text(got) == "Centrally reviewed on 2026-12-20"
+    page = c.get(f"/?clause={rec['clause']}&view=records", auth=auth).text
+    assert "Change on this copy" in page
+
+    ids = {"file": rec["file"], "clause": rec["clause"], "group": rec["group"], "back": "/"}
+    count = rec["fields"][fld]
+    # a correction must be in the quote
+    assert c.post("/review", data=dict(ids, decision="correct", field=fld, value="9797", note="x"), auth=auth).status_code == 400
+    res = c.post("/review", data=dict(ids, decision="correct", field=fld, value=str(count), note="same, as a check"), auth=auth)
+    assert res.status_code == 200, res.text[:300]   # redirect followed
+    got = find()
+    assert got["decision_source"] == "local" and got["central_now"] == "accepted 2026-12-20" and not got.get("central_changed")
+    assert "Go back to the central version" in c.get(f"/?clause={rec['clause']}&view=records", auth=auth).text
+
+    # the central version changes later: flagged, not replaced
+    cp = college / rv.CENTRAL_PATH
+    text = cp.read_text(encoding="utf-8").replace(",accept,", ",reject,").replace("2026-12-20", "2026-12-21")
+    cp.write_text(text, encoding="utf-8")
+    got = find()
+    assert got["decision_source"] == "local" and got["central_changed"] and got["final"] == "accepted"
+
+    # go back to the central version
+    c.post("/review/undo", data=dict(ids, quote_fp=rv.fingerprint(rec["quote"])), auth=auth)
+    got = find()
+    assert got["decision_source"] == "central" and got["final"] == "rejected"

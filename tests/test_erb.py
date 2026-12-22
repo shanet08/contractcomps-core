@@ -85,3 +85,19 @@ def test_ocr_reads_a_scanned_order_and_the_redo_replaces_the_old_record(tmp_path
     erb.append_store(path, dict(old, pages=pages, ocr=True, scan_suspected=False))
     (rec,) = erb.latest(erb.read_store(path)).values()
     assert rec["ocr"] and "permissive" in rec["pages"][0]["text"].lower()
+
+
+def test_admin_upload_replaces_the_erb_store_and_rejects_other_files(tmp_path, monkeypatch):
+    monkeypatch.setenv("CC_ADMIN_PASSWORD", "adm")
+    monkeypatch.setattr(web, "ERB_STORE", tmp_path / "erb_text" / "erb.jsonl.gz")
+    web._erb_cache.clear()
+    src = str(tmp_path / "built.gz")
+    row = erb.order_row(erb.parse_rows(ROWS)[0])
+    erb.append_store(src, erb.record("orders", row, [{"pdf_page": 1, "printed_page": 1, "text": "permissive subject"}]))
+    c = TestClient(web.app)
+    bad = c.post("/admin/erb", data={"admin": "adm"}, files={"store": ("x.gz", gzip.compress(b'{"a": 1}\n'))}, auth=("u", "pw"))
+    assert "nothing changed" in bad.text and not web.ERB_STORE.exists()
+    wrong = c.post("/admin/erb", data={"admin": "no"}, files={"store": ("erb.jsonl.gz", open(src, "rb").read())}, auth=("u", "pw"))
+    assert "Wrong admin password" in wrong.text and not web.ERB_STORE.exists()
+    ok = c.post("/admin/erb", data={"admin": "adm"}, files={"store": ("erb.jsonl.gz", open(src, "rb").read())}, auth=("u", "pw"))
+    assert "Loaded 1 ERB" in ok.text and list(web._erb_records()) == ["erb:orders:6847"]
